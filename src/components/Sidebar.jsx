@@ -1,5 +1,6 @@
 import { CircleHelp, ChevronRight, LayoutDashboard, Megaphone, Settings, Store, UsersRound, WalletCards, X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import logo from '../assets/images/icon-square.png'
 
 const navItems = [
   { label: 'Overview', to: '/overview', icon: LayoutDashboard },
@@ -15,9 +16,7 @@ export default function Sidebar({ open, onClose }) {
       {open ? <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/25 lg:hidden" /> : null}
       <aside className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-slate-200 bg-white px-3.5 py-5 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-12 items-center gap-3 px-2">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-violet-600 text-sm font-bold text-white shadow-lg shadow-violet-200">
-            <span className="grid h-6 w-6 place-items-center rounded-full border border-white/80">U</span>
-          </div>
+          <img src={logo} alt="UniHelp Logo" className="h-9 w-9" />
           <div className="min-w-0 flex-1"><p className="text-sm font-extrabold leading-none text-slate-900">UniHelp</p><p className="mt-1.5 text-[10px] text-slate-400">Partner Portal</p></div>
           <button onClick={onClose} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 lg:hidden"><X size={18} /></button>
         </div>
