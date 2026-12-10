@@ -1,16 +1,28 @@
-import { CircleHelp, ChevronRight, LayoutDashboard, Megaphone, Settings, Store, UsersRound, WalletCards, X } from 'lucide-react'
+import { Award, Bell, ChartNoAxesCombined, ChevronRight, FileBarChart, Gift, Handshake, HelpCircle, LayoutDashboard, Megaphone, PackageOpen, Settings, ShieldCheck, Store, UsersRound, WalletCards, X, QrCode } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import logo from '../assets/images/icon-square.png'
+import { useAuth } from '../context/useAuth'
 
 const navItems = [
   { label: 'Overview', to: '/overview', icon: LayoutDashboard },
+  { label: 'My Partnership', to: '/partnership', icon: Handshake },
+  { label: 'Referral Center', to: '/referrals', icon: QrCode },
+  { label: 'Analytics', to: '/analytics', icon: ChartNoAxesCombined },
   { label: 'Campaigns', to: '/campaigns', icon: Megaphone, count: 3 },
   { label: 'Audience', to: '/audience', icon: UsersRound },
+  { label: 'Promotional Materials', to: '/materials', icon: PackageOpen },
+  { label: 'Reports', to: '/reports', icon: FileBarChart },
+  { label: 'Achievements', to: '/achievements', icon: Award },
+  { label: 'Resources', to: '/resources', icon: Gift },
+  { label: 'Notifications', to: '/notifications', icon: Bell },
+  { label: 'Support', to: '/support', icon: HelpCircle },
   { label: 'Marketplace', to: '/marketplace', icon: Store },
   { label: 'Payments', to: '/payments', icon: WalletCards },
+  { label: 'Settings', to: '/settings', icon: Settings },
 ]
 
 export default function Sidebar({ open, onClose }) {
+  const { role, partnerProfile } = useAuth()
   return (
     <>
       {open ? <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/25 lg:hidden" /> : null}
@@ -28,14 +40,13 @@ export default function Sidebar({ open, onClose }) {
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>{count ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700">{count}</span> : null}
             </NavLink>
           ))}
+          {role === 'admin' ? <NavLink to="/admin" onClick={onClose} className={({ isActive }) => `relative mb-1 mt-2 flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${isActive ? 'bg-violet-50 font-bold text-violet-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}><ShieldCheck size={18} /><span>Admin</span></NavLink> : null}
         </nav>
 
         <div className="mt-auto">
-          <button className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-slate-500 hover:bg-slate-50"><CircleHelp size={18} /><span>Help center</span></button>
-          <button className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-slate-500 hover:bg-slate-50"><Settings size={18} /><span>Settings</span></button>
           <div className="mt-2 flex h-14 items-center gap-2 border-t border-slate-100 px-2">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">C</div>
-            <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-slate-800">Campus Hub</p><p className="mt-1 text-[9px] text-slate-400">Partner account</p></div>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{(partnerProfile?.organization_name || partnerProfile?.display_name || 'U').slice(0, 1).toUpperCase()}</div>
+            <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-slate-800">{partnerProfile?.organization_name || partnerProfile?.display_name || 'UniHelp Admin'}</p><p className="mt-1 text-[9px] capitalize text-slate-400">{role || 'Partner account'}</p></div>
             <ChevronRight size={16} className="text-slate-400" />
           </div>
         </div>

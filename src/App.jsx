@@ -7,12 +7,22 @@ import Campaigns from './pages/Campaigns'
 import Audience from './pages/Audience'
 import Marketplace from './pages/Marketplace'
 import Payments from './pages/Payments'
+import ReferralCenter from './pages/ReferralCenter'
+import Analytics from './pages/Analytics'
+import MyPartnership from './pages/MyPartnership'
+import Achievements from './pages/Achievements'
+import Notifications from './pages/Notifications'
+import Resources from './pages/Resources'
+import Support from './pages/Support'
+import AdminDashboard from './pages/AdminDashboard'
+import Reports from './pages/Reports'
+import SettingsPage from './pages/Settings'
 import AuthPage from './pages/Auth'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/useAuth'
 
 function ProtectedLayout() {
-  const { user, loading, isPartner } = useAuth()
+  const { user, loading, isPartner, role } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -22,8 +32,16 @@ function ProtectedLayout() {
   if (!user || !isPartner) {
     return <Navigate to="/auth" replace state={{ from: location.pathname }} />
   }
+  if (role === 'applicant' && location.pathname !== '/application-status') return <Navigate to="/application-status" replace />
+  if (role !== 'applicant' && location.pathname === '/application-status') return <Navigate to="/overview" replace />
 
   return <Outlet />
+}
+
+function AdminRoute() {
+  const { role, loading } = useAuth()
+  if (loading) return <div className="grid min-h-screen place-items-center text-sm text-slate-500">Checking administrator access...</div>
+  return role === 'admin' ? <AdminDashboard /> : <Navigate to="/overview" replace />
 }
 
 export default function App() {
@@ -45,10 +63,22 @@ export default function App() {
           }>
             <Route path="/" element={<Navigate to="/overview" replace />} />
             <Route path="/overview" element={<Overview />} />
+            <Route path="/partnership" element={<MyPartnership />} />
+            <Route path="/application-status" element={<MyPartnership />} />
+            <Route path="/referrals" element={<ReferralCenter />} />
+            <Route path="/analytics" element={<Analytics />} />
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/audience" element={<Audience />} />
+            <Route path="/materials" element={<Resources />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/achievements" element={<Achievements />} />
+            <Route path="/resources" element={<Resources />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/support" element={<Support />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/payments" element={<Payments />} />
+            <Route path="/admin" element={<AdminRoute />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/overview" replace />} />

@@ -24,13 +24,20 @@ async function partnerRequest(user, path, options = {}) {
     },
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || data.message || 'Partner service is unavailable.')
+  if (!response.ok) {
+    const error = new Error(data.error || data.message || 'Partner service is unavailable.')
+    error.status = response.status
+    error.responseData = data
+    throw error
+  }
   return data
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isPartner, setIsPartner] = useState(false)
+  const [role, setRole] = useState(null)
+  const [partnerProfile, setPartnerProfile] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => onAuthStateChanged(auth, async (nextUser) => {
@@ -38,14 +45,20 @@ export function AuthProvider({ children }) {
     setUser(nextUser)
     if (!nextUser) {
       setIsPartner(false)
+      setRole(null)
+      setPartnerProfile(null)
       setLoading(false)
       return
     }
     try {
       const access = await partnerRequest(nextUser, '/api/partners/access')
       setIsPartner(access.authorized === true)
-    } catch {
+      setRole(access.role || null)
+      setPartnerProfile(access.profile || null)
+    } catch (error) {
       setIsPartner(false)
+      setRole(error?.responseData?.role || 'mobile_user')
+      setPartnerProfile(error?.responseData?.profile || null)
     } finally {
       setLoading(false)
     }
@@ -58,31 +71,62 @@ export function AuthProvider({ children }) {
       const access = await partnerRequest(credential.user, '/api/partners/access')
       if (access.authorized !== true) throw new Error('Your partner account is awaiting approval.')
       setIsPartner(true)
+      setRole(access.role || null)
+      setPartnerProfile(access.profile || null)
     } catch (error) {
+      if (error.status === 403 && ['mobile_user', 'rejected_applicant'].includes(error.responseData?.role)) {
+        setUser(credential.user)
+        setIsPartner(false)
+        setRole(error.responseData.role)
+        setPartnerProfile(null)
+        return { user: credential.user, needsApplication: true }
+      }
       await signOut(auth)
       throw error
     }
     return credential.user
   }
 
-  const signUp = async ({ name, email, password, organization, phone, location, website }) => {
+  const signUp = async (application) => {
+    const { fullName, name, email, password } = application
     const credential = await createUserWithEmailAndPassword(auth, email.trim(), password)
-    await updateProfile(credential.user, { displayName: name.trim() })
+    await updateProfile(credential.user, { displayName: String(fullName || name || '').trim() })
     await sendEmailVerification(credential.user)
     await partnerRequest(credential.user, '/api/partners/applications', {
       method: 'POST',
-      body: JSON.stringify({ name, organization, phone, location, website }),
+      body: JSON.stringify({ ...application, fullName: fullName || name }),
     })
     setUser(null)
     setIsPartner(false)
+    setRole(null)
+    setPartnerProfile(null)
     await signOut(auth)
     return credential.user
+  }
+
+  const applyForPartnership = async (application) => {
+    const currentUser = auth.currentUser
+    if (!currentUser) throw new Error('Sign in with your UniHelp account before submitting an application.')
+    if (!currentUser.emailVerified) {
+      await sendEmailVerification(currentUser)
+      throw new Error('Verify your UniHelp email first. We sent a verification link to your inbox.')
+    }
+    await partnerRequest(currentUser, '/api/partners/applications', {
+      method: 'POST',
+      body: JSON.stringify(application),
+    })
+    const access = await partnerRequest(currentUser, '/api/partners/access')
+    setUser(currentUser)
+    setIsPartner(access.authorized === true)
+    setRole(access.role || 'applicant')
+    setPartnerProfile(access.profile || null)
+    return access
   }
 
   const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim())
   const logout = () => signOut(auth)
 
-  const value = useMemo(() => ({ user, loading, isPartner, signIn, signUp, resetPassword, logout }), [user, loading, isPartner])
+  const value = useMemo(() => ({ user, loading, isPartner, role, partnerProfile, signIn, signUp, applyForPartnership, resetPassword, logout }), [user, loading, isPartner, role, partnerProfile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
