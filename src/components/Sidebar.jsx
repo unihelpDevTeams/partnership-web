@@ -22,7 +22,11 @@ const navItems = [
 ]
 
 export default function Sidebar({ open, onClose }) {
-  const { role, partnerProfile } = useAuth()
+  const { role, partnerProfile, user } = useAuth()
+  const displayName = partnerProfile?.display_name || partnerProfile?.full_name || user?.displayName || 'Partner'
+  const organization = partnerProfile?.organization_name || partnerProfile?.institution || ''
+  const roleLabel = role === 'admin' ? 'Administrator' : role === 'applicant' ? 'Applicant' : 'Partner account'
+  const visibleNavItems = role === 'admin' ? [] : navItems
   return (
     <>
       {open ? <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/25 lg:hidden" /> : null}
@@ -33,9 +37,9 @@ export default function Sidebar({ open, onClose }) {
           <button onClick={onClose} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-500 lg:hidden"><X size={18} /></button>
         </div>
 
-        <nav aria-label="Main navigation" className="mt-7">
-          <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-wider text-slate-400">Workspace</p>
-          {navItems.map(({ label, to, icon: Icon, count }) => (
+        <nav aria-label="Main navigation" className="mt-7 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]">
+          <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-wider text-slate-400">{role === 'admin' ? 'Administration' : 'Workspace'}</p>
+          {visibleNavItems.map(({ label, to, icon: Icon, count }) => (
             <NavLink key={to} to={to} onClick={onClose} className={({ isActive }) => `relative mb-1 flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${isActive ? 'bg-violet-50 font-bold text-violet-700 before:absolute before:-left-3.5 before:h-6 before:w-1 before:rounded-r before:bg-violet-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}>
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>{count ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700">{count}</span> : null}
             </NavLink>
@@ -43,11 +47,14 @@ export default function Sidebar({ open, onClose }) {
           {role === 'admin' ? <NavLink to="/admin" onClick={onClose} className={({ isActive }) => `relative mb-1 mt-2 flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${isActive ? 'bg-violet-50 font-bold text-violet-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}><ShieldCheck size={18} /><span>Admin</span></NavLink> : null}
         </nav>
 
-        <div className="mt-auto">
+        <div className="mt-auto shrink-0">
           <div className="mt-2 flex h-14 items-center gap-2 border-t border-slate-100 px-2">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{(partnerProfile?.organization_name || partnerProfile?.display_name || 'U').slice(0, 1).toUpperCase()}</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-bold text-slate-800">{partnerProfile?.organization_name || partnerProfile?.display_name || 'UniHelp Admin'}</p><p className="mt-1 text-[9px] capitalize text-slate-400">{role || 'Partner account'}</p></div>
-            <ChevronRight size={16} className="text-slate-400" />
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{displayName.slice(0, 1).toUpperCase()}</div>
+            <div className="min-w-0 flex-1" title={organization || user?.email || displayName}>
+              <p className="truncate text-[11px] font-bold text-slate-800">{displayName}</p>
+              <p className="mt-1 truncate text-[9px] text-slate-400">{organization || roleLabel}</p>
+            </div>
+            <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </div>
         </div>
       </aside>

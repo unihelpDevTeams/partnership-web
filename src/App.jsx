@@ -29,6 +29,10 @@ function ProtectedLayout() {
     return <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-500">Loading workspace...</div>
   }
 
+  if (role === 'admin') {
+    return location.pathname === '/admin' ? <Outlet /> : <Navigate to="/admin" replace />
+  }
+
   if (!user || !isPartner) {
     return <Navigate to="/auth" replace state={{ from: location.pathname }} />
   }

@@ -39,11 +39,19 @@ export default function AuthPage() {
 
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
 
-  const startApplication = () => {
+  const startApplication = (account = user) => {
     setMode('signup')
     setStep(1)
     setError('')
-    if (user) setNotice('You are using your existing UniHelp account. Your application will be linked to it.')
+    if (account) {
+      setForm((current) => ({
+        ...current,
+        fullName: current.fullName || account.displayName || '',
+        email: account.email || current.email,
+        phone: current.phone || account.phoneNumber || '',
+      }))
+      setNotice(`Signed in as ${account.email || 'your UniHelp account'}. Your application will be linked to it.`)
+    }
     else setNotice('Your application will use the UniHelp identity created with this form.')
   }
 
@@ -79,9 +87,8 @@ export default function AuthPage() {
       if (mode === 'login') {
         const result = await signIn(form.email, form.password)
         if (result?.needsApplication) {
-          setMode('signup')
-          setStep(1)
-          setNotice('This UniHelp account is not a partner yet. Apply using this existing account; no second account will be created.')
+          startApplication(result.user)
+          setNotice(`This UniHelp account is not a partner yet. Signed in as ${result.user.email || 'your account'}; continue your application without creating another account.`)
         }
       } else {
         const application = {
@@ -153,7 +160,7 @@ export default function AuthPage() {
               <button type="button" onClick={recover} className="ml-auto block text-[11px] font-bold text-violet-600">Forgot password?</button>
             </> : null}
 
-            {mode === 'signup' && step === 1 ? <div className="grid gap-3 sm:grid-cols-2"><Input icon={UserRound} label="Full name" name="fullName" value={form.fullName} onChange={update} required /><Input icon={Mail} label="Email" name="email" type="email" value={form.email} onChange={update} required={!user} /><Input icon={Mail} label="Phone number" name="phone" value={form.phone} onChange={update} required /><Input icon={LockKeyhole} label={user ? 'Existing UniHelp account' : 'Create password'} name="password" type={showPassword ? 'text' : 'password'} value={user ? '••••••••' : form.password} onChange={update} required={!user} disabled={Boolean(user)} /><p className="text-[10px] leading-5 text-slate-400 sm:col-span-2">{user ? 'We will link this application to your signed-in account. Your existing password is never collected again.' : 'Email verification is required before portal access.'}</p></div> : null}
+            {mode === 'signup' && step === 1 ? <div className="grid gap-3 sm:grid-cols-2"><Input icon={UserRound} label="Full name" name="fullName" value={form.fullName} onChange={update} required /><Input icon={Mail} label="UniHelp account email" name="email" type="email" value={form.email} onChange={update} required={!user} disabled={Boolean(user)} /><Input icon={Mail} label="Phone number" name="phone" value={form.phone} onChange={update} required /><Input icon={LockKeyhole} label={user ? 'Existing UniHelp account' : 'Create password'} name="password" type={showPassword ? 'text' : 'password'} value={user ? '••••••••' : form.password} onChange={update} required={!user} disabled={Boolean(user)} /><p className="text-[10px] leading-5 text-slate-400 sm:col-span-2">{user ? `This application will be attached to ${user.email || 'your signed-in UniHelp account'}. Your password is never collected again.` : 'Email verification is required before portal access.'}</p></div> : null}
 
             {mode === 'signup' && step === 2 ? <div className="grid gap-3 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership category</span><select name="category" value={form.category} onChange={update} required className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-violet-400"><option value="">Choose a category</option>{categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><Input icon={Building2} label="Organization (if applicable)" name="organizationName" value={form.organizationName} onChange={update} /><Input icon={Building2} label="Institution" name="institution" value={form.institution} onChange={update} /><Input icon={UserRound} label="Department or position" name="position" value={form.position} onChange={update} /><Input icon={Link2} label="Website" name="website" type="url" value={form.website} onChange={update} /><Input icon={Link2} label="Instagram URL" name="instagram" type="url" value={form.instagram} onChange={update} /><Input icon={Link2} label="LinkedIn URL" name="linkedin" type="url" value={form.linkedin} onChange={update} /><Input icon={UsersRound} label="Estimated audience" name="estimatedAudience" type="number" min="0" value={form.estimatedAudience} onChange={update} /></div> : null}
 
