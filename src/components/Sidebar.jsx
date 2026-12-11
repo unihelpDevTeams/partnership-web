@@ -26,6 +26,7 @@ export default function Sidebar({ open, onClose }) {
   const displayName = partnerProfile?.display_name || partnerProfile?.full_name || user?.displayName || 'Partner'
   const organization = partnerProfile?.organization_name || partnerProfile?.institution || ''
   const roleLabel = role === 'admin' ? 'Administrator' : role === 'applicant' ? 'Applicant' : 'Partner account'
+  const profilePath = role === 'admin' ? '/admin' : role === 'applicant' ? '/application-status' : '/partnership'
   const visibleNavItems = role === 'admin' ? [] : navItems
   return (
     <>
@@ -48,14 +49,14 @@ export default function Sidebar({ open, onClose }) {
         </nav>
 
         <div className="mt-auto shrink-0">
-          <div className="mt-2 flex h-14 items-center gap-2 border-t border-slate-100 px-2">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{displayName.slice(0, 1).toUpperCase()}</div>
-            <div className="min-w-0 flex-1" title={organization || user?.email || displayName}>
+          <NavLink to={profilePath} onClick={onClose} aria-label={`Open ${displayName}'s profile`} className="mt-2 flex h-16 items-center gap-2 border-t border-slate-100 px-2 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-violet-600">
+            {partnerProfile?.logo_url ? <img src={partnerProfile.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" /> : <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{displayName.slice(0, 1).toUpperCase()}</div>}
+            <div className="min-w-0 flex-1" title={organization || partnerProfile?.email || user?.email || displayName}>
               <p className="truncate text-[11px] font-bold text-slate-800">{displayName}</p>
-              <p className="mt-1 truncate text-[9px] text-slate-400">{organization || roleLabel}</p>
+              <p className="mt-1 truncate text-[9px] text-slate-400">{organization || partnerProfile?.email || user?.email || roleLabel}</p>
             </div>
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
-          </div>
+          </NavLink>
         </div>
       </aside>
     </>
