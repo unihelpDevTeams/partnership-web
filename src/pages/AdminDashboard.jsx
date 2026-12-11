@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ClipboardList, Megaphone, UsersRound } from 'lucide-react'
+import { ClipboardList, Image, Megaphone, UsersRound } from 'lucide-react'
 import {
   createAdminAnnouncement,
   createAdminCampaign,
@@ -20,6 +20,7 @@ export default function AdminDashboard() {
   const [partners, setPartners] = useState([])
   const [campaigns, setCampaigns] = useState([])
   const [busy, setBusy] = useState('')
+  const [loadingTab, setLoadingTab] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reviewNotes, setReviewNotes] = useState({})
@@ -42,18 +43,20 @@ export default function AdminDashboard() {
       if (!active) return
       setSummary(overview.data)
       setApplications(appData.applications || [])
-    }).catch((caught) => { if (active) setError(caught.message || 'Admin access or API unavailable.') })
+    }).catch((caught) => { if (active) setError(caught.message || 'Admin access or API unavailable.') }).finally(() => { if (active) setLoadingTab(false) })
     return () => { active = false }
   }, [])
 
   const changeTab = async (next) => {
     setTab(next)
     setError('')
+    setNotice('')
+    setLoadingTab(true)
     try {
       if (next === 'Applications') setApplications((await getAdminApplications()).applications || [])
       if (next === 'Partners') setPartners((await getAdminPartners()).partners || [])
       if (next === 'Campaigns') setCampaigns((await getAdminCampaigns()).campaigns || [])
-    } catch (caught) { setError(caught.message || 'Unable to load admin records.') }
+    } catch (caught) { setError(caught.message || 'Unable to load admin records.') } finally { setLoadingTab(false) }
   }
 
   const review = async (application, status) => {
@@ -69,7 +72,9 @@ export default function AdminDashboard() {
       })
       setNotice(status === 'approved'
         ? `${application.full_name} approved with referral code ${result.partner?.referralCode || result.partner?.partnerCode}.`
-        : `Application marked ${status.replaceAll('_', ' ')}.`)
+        : status === 'additional_information_required'
+          ? `Information request sent to ${application.full_name}.`
+          : `Application marked ${status.replaceAll('_', ' ')}.`)
       await loadTab('Applications')
     } catch (caught) { setError(caught.message || 'Unable to review application.') } finally { setBusy('') }
   }
@@ -112,19 +117,21 @@ export default function AdminDashboard() {
       {error ? <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div> : null}
       {notice ? <div role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">{notice}</div> : null}
       <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Applications', metrics.applications], ['Pending review', metrics.pending_applications], ['Active partners', metrics.active_partners], ['Attributed registrations', metrics.attributed_registrations]].map(([label, value]) => <article key={label} className="rounded-lg border border-slate-200 bg-white p-4"><p className="text-[10px] text-slate-400">{label}</p><strong className="mt-2 block text-2xl text-slate-900">{value == null ? '...' : Number(value).toLocaleString()}</strong></article>)}</section>
-      <div role="tablist" aria-label="Admin sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">{tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => changeTab(item)} className={`shrink-0 border-b-2 px-4 py-3 text-xs font-bold ${tab === item ? 'border-violet-600 text-violet-700' : 'border-transparent text-slate-500'}`}>{item}</button>)}</div>
+      <div role="tablist" aria-label="Admin sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">{tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => changeTab(item)} className={`shrink-0 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${tab === item ? 'border-violet-600 text-violet-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{item}</button>)}</div>
 
-      {tab === 'Applications' ? <section className="mt-4 space-y-3">{applications.length ? applications.map((application) => {
+      {tab === 'Applications' ? <section className="mt-4 space-y-3" aria-live="polite">{loadingTab ? <div role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">Loading applications...</div> : applications.length ? applications.map((application) => {
         const details = approvalDetails[application.id] || {}
         return <article key={application.id} className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase text-violet-600">{application.category.replaceAll('_', ' ')}</p><h2 className="mt-1 text-sm font-bold text-slate-900">{application.full_name}</h2><p className="mt-1 text-[10px] text-slate-500">{application.email} · {application.organization_name || application.institution || 'Individual'} · {application.phone}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold capitalize text-amber-700">{application.status.replaceAll('_', ' ')}</span></div>
-          <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-slate-600">{application.proposal}</p>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase text-violet-600">{application.category.replaceAll('_', ' ')}</p><h2 className="mt-1 text-base font-bold text-slate-900">{application.full_name}</h2><p className="mt-1 text-xs text-slate-500">{application.email} · {application.organization_name || application.institution || 'Individual'} · {application.phone}</p><p className="mt-1 text-[10px] text-slate-400">Received {new Date(application.created_at).toLocaleDateString()}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${application.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : application.status === 'rejected' ? 'bg-red-50 text-red-700' : application.status === 'additional_information_required' ? 'bg-orange-50 text-orange-800' : 'bg-amber-50 text-amber-700'}`}>{application.status.replaceAll('_', ' ')}</span></div>
+          {application.logo_url || application.banner_url ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{application.logo_url ? <a href={application.logo_url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-2"><img src={application.logo_url} alt={`${application.full_name} logo`} className="h-14 w-14 rounded-md object-cover" /><span className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-600"><Image size={13} />Organization logo</span></a> : null}{application.banner_url ? <a href={application.banner_url} target="_blank" rel="noreferrer" className="relative aspect-[16/5] overflow-hidden rounded-lg border border-slate-200"><img src={application.banner_url} alt={`${application.full_name} banner`} className="h-full w-full object-cover" /></a> : null}</div> : null}
+          <div className="mt-4 rounded-lg bg-slate-50 p-3"><p className="mb-1 text-[10px] font-bold uppercase text-slate-400">Proposal</p><p className="whitespace-pre-wrap text-xs leading-5 text-slate-700">{application.proposal}</p></div>
+          {application.applicant_response ? <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900"><strong>Applicant response</strong><p className="mt-1 whitespace-pre-wrap leading-5">{application.applicant_response}</p></div> : null}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="text-[10px] font-bold text-slate-600">Referral code <input value={details.referralCode || ''} onChange={(event) => setApprovalDetails((current) => ({ ...current, [application.id]: { ...current[application.id], referralCode: event.target.value.toUpperCase() } }))} placeholder="Leave blank to generate" maxLength={32} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-normal uppercase" /></label>
             <label className="text-[10px] font-bold text-slate-600">Partner manager Firebase UID <input value={details.managerUid || ''} onChange={(event) => setApprovalDetails((current) => ({ ...current, [application.id]: { ...current[application.id], managerUid: event.target.value } }))} placeholder="Defaults to your account" maxLength={128} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-normal" /></label>
           </div>
-          <label className="mt-3 block text-[10px] font-bold text-slate-600">Review note<textarea value={reviewNotes[application.id] || ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [application.id]: event.target.value }))} rows={2} className="mt-1 block w-full rounded-lg border border-slate-200 p-2 text-xs font-normal" /></label>
-          <div className="mt-3 flex flex-wrap gap-2">{[['under_review', 'Mark under review'], ['additional_information_required', 'Request information'], ['approved', 'Approve'], ['rejected', 'Reject']].map(([status, label]) => <button key={status} disabled={busy === application.id} onClick={() => review(application, status)} className={`h-8 rounded-lg px-3 text-[10px] font-bold disabled:opacity-50 ${status === 'approved' ? 'bg-emerald-600 text-white' : status === 'rejected' ? 'bg-red-50 text-red-700' : 'border border-slate-200 text-slate-600'}`}>{label}</button>)}</div>
+          <label className="mt-4 block text-[10px] font-bold text-slate-700">Reviewer note <span className="font-normal text-slate-400">Shown to the applicant</span><textarea value={reviewNotes[application.id] ?? application.review_notes ?? ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [application.id]: event.target.value }))} rows={3} maxLength={4000} placeholder="Add context for your decision, or specify the information required." className="mt-1 block w-full rounded-lg border border-slate-200 p-3 text-xs font-normal outline-none focus:border-violet-400" /></label>
+          <div className="mt-3 flex flex-wrap gap-2">{[['under_review', 'Mark under review'], ['additional_information_required', 'Request information'], ['approved', 'Approve'], ['rejected', 'Reject']].map(([status, label]) => <button key={status} disabled={busy === application.id || (status === 'additional_information_required' && !(reviewNotes[application.id] ?? application.review_notes ?? '').trim())} onClick={() => review(application, status)} className={`h-9 rounded-lg px-3 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${status === 'approved' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : status === 'rejected' ? 'bg-red-50 text-red-700 hover:bg-red-100' : status === 'additional_information_required' ? 'bg-orange-600 text-white hover:bg-orange-700' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{busy === application.id ? 'Saving...' : label}</button>)}</div>
         </article>
       }) : <EmptyState icon={ClipboardList} text="No partnership applications." />}</section> : null}
 

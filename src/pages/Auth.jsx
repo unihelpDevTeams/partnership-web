@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, Link2, LockKeyhole, Mail
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import logo from '../assets/images/icon-square.png'
+import ImageUploadField from '../components/ImageUploadField'
 
 const draftKey = 'unihelp-partner-application-draft-v1'
 const categories = [
@@ -21,6 +22,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [imageFiles, setImageFiles] = useState({ logo: null, banner: null })
   const [form, setForm] = useState(() => {
     try { return { ...blankForm, ...JSON.parse(localStorage.getItem(draftKey) || '{}') } } catch { return blankForm }
   })
@@ -103,6 +105,8 @@ export default function AuthPage() {
           estimatedAudience: form.estimatedAudience,
           priorExperience: form.priorExperience,
           proposal: form.proposal,
+          logoFile: imageFiles.logo,
+          bannerFile: imageFiles.banner,
           supportingDocuments: form.supportingDocumentsText.split('\n').map((url) => url.trim()).filter(Boolean).map((url) => ({ url })),
         }
         if (user) {
@@ -162,7 +166,7 @@ export default function AuthPage() {
 
             {mode === 'signup' && step === 1 ? <div className="grid gap-3 sm:grid-cols-2"><Input icon={UserRound} label="Full name" name="fullName" value={form.fullName} onChange={update} required /><Input icon={Mail} label="UniHelp account email" name="email" type="email" value={form.email} onChange={update} required={!user} disabled={Boolean(user)} /><Input icon={Mail} label="Phone number" name="phone" value={form.phone} onChange={update} required /><Input icon={LockKeyhole} label={user ? 'Existing UniHelp account' : 'Create password'} name="password" type={showPassword ? 'text' : 'password'} value={user ? '••••••••' : form.password} onChange={update} required={!user} disabled={Boolean(user)} /><p className="text-[10px] leading-5 text-slate-400 sm:col-span-2">{user ? `This application will be attached to ${user.email || 'your signed-in UniHelp account'}. Your password is never collected again.` : 'Email verification is required before portal access.'}</p></div> : null}
 
-            {mode === 'signup' && step === 2 ? <div className="grid gap-3 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership category</span><select name="category" value={form.category} onChange={update} required className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-violet-400"><option value="">Choose a category</option>{categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><Input icon={Building2} label="Organization (if applicable)" name="organizationName" value={form.organizationName} onChange={update} /><Input icon={Building2} label="Institution" name="institution" value={form.institution} onChange={update} /><Input icon={UserRound} label="Department or position" name="position" value={form.position} onChange={update} /><Input icon={Link2} label="Website" name="website" type="url" value={form.website} onChange={update} /><Input icon={Link2} label="Instagram URL" name="instagram" type="url" value={form.instagram} onChange={update} /><Input icon={Link2} label="LinkedIn URL" name="linkedin" type="url" value={form.linkedin} onChange={update} /><Input icon={UsersRound} label="Estimated audience" name="estimatedAudience" type="number" min="0" value={form.estimatedAudience} onChange={update} /></div> : null}
+            {mode === 'signup' && step === 2 ? <div className="grid gap-4 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership category</span><select name="category" value={form.category} onChange={update} required className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-violet-400"><option value="">Choose a category</option>{categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><Input icon={Building2} label="Organization (if applicable)" name="organizationName" value={form.organizationName} onChange={update} /><Input icon={Building2} label="Institution" name="institution" value={form.institution} onChange={update} /><Input icon={UserRound} label="Department or position" name="position" value={form.position} onChange={update} /><Input icon={Link2} label="Website" name="website" type="url" value={form.website} onChange={update} /><Input icon={Link2} label="Instagram URL" name="instagram" type="url" value={form.instagram} onChange={update} /><Input icon={Link2} label="LinkedIn URL" name="linkedin" type="url" value={form.linkedin} onChange={update} /><Input icon={UsersRound} label="Estimated audience" name="estimatedAudience" type="number" min="0" value={form.estimatedAudience} onChange={update} /><div className="grid gap-4 border-t border-slate-100 pt-4 sm:col-span-2 sm:grid-cols-2"><ImageUploadField label="Organization logo" value={imageFiles.logo} onChange={(file) => setImageFiles((current) => ({ ...current, logo: file }))} /><ImageUploadField label="Partnership banner" aspect="banner" value={imageFiles.banner} onChange={(file) => setImageFiles((current) => ({ ...current, banner: file }))} /></div></div> : null}
 
             {mode === 'signup' && step === 3 ? <div className="space-y-3"><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Previous partnership experience</span><textarea name="priorExperience" value={form.priorExperience} onChange={update} rows={3} maxLength={4000} className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership proposal</span><textarea name="proposal" value={form.proposal} onChange={update} rows={5} required maxLength={8000} className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Supporting document links (one HTTPS link per line)</span><textarea name="supportingDocumentsText" value={form.supportingDocumentsText} onChange={update} rows={2} placeholder="https://..." className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label></div> : null}
 

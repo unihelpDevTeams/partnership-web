@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth'
 import { auth } from '../firebase'
 import { AuthContext } from './contextStore'
+import { uploadPartnerImage } from '../services/partnerApi'
 
 const API_URL = (import.meta.env.VITE_API_URL || 'https://unihelp-backend-dg0o.onrender.com').replace(/\/$/, '')
 
@@ -88,13 +89,17 @@ export function AuthProvider({ children }) {
   }
 
   const signUp = async (application) => {
-    const { fullName, name, email, password } = application
+    const { fullName, name, email, password, logoFile, bannerFile, ...applicationDetails } = application
     const credential = await createUserWithEmailAndPassword(auth, email.trim(), password)
     await updateProfile(credential.user, { displayName: String(fullName || name || '').trim() })
     await sendEmailVerification(credential.user)
+    const [logoUrl, bannerUrl] = await Promise.all([
+      logoFile ? uploadPartnerImage('logo', logoFile) : null,
+      bannerFile ? uploadPartnerImage('banner', bannerFile) : null,
+    ])
     await partnerRequest(credential.user, '/api/partners/applications', {
       method: 'POST',
-      body: JSON.stringify({ ...application, fullName: fullName || name }),
+      body: JSON.stringify({ ...applicationDetails, fullName: fullName || name, logoUrl, bannerUrl }),
     })
     setUser(null)
     setIsPartner(false)
@@ -111,9 +116,14 @@ export function AuthProvider({ children }) {
       await sendEmailVerification(currentUser)
       throw new Error('Verify your UniHelp email first. We sent a verification link to your inbox.')
     }
+    const { logoFile, bannerFile, ...applicationDetails } = application
+    const [logoUrl, bannerUrl] = await Promise.all([
+      logoFile ? uploadPartnerImage('logo', logoFile) : null,
+      bannerFile ? uploadPartnerImage('banner', bannerFile) : null,
+    ])
     await partnerRequest(currentUser, '/api/partners/applications', {
       method: 'POST',
-      body: JSON.stringify(application),
+      body: JSON.stringify({ ...applicationDetails, logoUrl, bannerUrl }),
     })
     const access = await partnerRequest(currentUser, '/api/partners/access')
     setUser(currentUser)

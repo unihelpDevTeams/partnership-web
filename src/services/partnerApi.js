@@ -1,4 +1,5 @@
-import { auth } from '../firebase'
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { auth, storage } from '../firebase'
 
 const API_URL = (import.meta.env.VITE_API_URL || 'https://unihelp-backend-dg0o.onrender.com').replace(/\/$/, '')
 
@@ -25,6 +26,16 @@ export async function partnerApi(path, { method = 'GET', body, signal } = {}) {
   return data
 }
 
+export async function uploadPartnerImage(kind, file) {
+  const user = auth.currentUser
+  if (!user) throw new Error('Sign in before uploading partner images.')
+  if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('Images must be 5 MB or smaller.')
+  const imageRef = ref(storage, `partner-media/${user.uid}/${kind}/${crypto.randomUUID()}`)
+  await uploadBytes(imageRef, file, { contentType: file.type })
+  return getDownloadURL(imageRef)
+}
+
 export const getPartnerAccess = () => partnerApi('/api/partners/access')
 export const getPartnerDashboard = () => partnerApi('/api/partners/dashboard')
 export const getPartnerAudience = () => partnerApi('/api/partners/audience')
@@ -44,6 +55,8 @@ export const markPartnerNotificationRead = (id) => partnerApi(`/api/partners/not
 export const getPartnerSupport = () => partnerApi('/api/partners/support')
 export const createPartnerSupport = (body) => partnerApi('/api/partners/support', { method: 'POST', body })
 export const getMyApplication = () => partnerApi('/api/partners/applications/mine')
+export const respondToInformationRequest = (response) => partnerApi('/api/partners/applications/mine/respond', { method: 'PATCH', body: { response } })
+export const updatePartnerMedia = (body) => partnerApi('/api/partners/profile/media', { method: 'PATCH', body })
 
 export const getAdminOverview = () => partnerApi('/api/partners/admin/overview')
 export const getAdminApplications = (status = '') => partnerApi(`/api/partners/admin/applications${status ? `?status=${encodeURIComponent(status)}` : ''}`)
