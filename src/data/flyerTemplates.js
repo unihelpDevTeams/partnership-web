@@ -1,10 +1,24 @@
 export const FLYER_RESOLUTIONS = [
-  { id: 'portrait', label: 'Portrait (4:5)', width: 1080, height: 1350 },
+  { id: 'wide', label: 'Wide (16:9)', width: 1600, height: 900 },
   { id: 'square', label: 'Square (1:1)', width: 1080, height: 1080 },
+  { id: 'portrait', label: 'Portrait (4:5)', width: 1080, height: 1350 },
   { id: 'story', label: 'Story / Status (9:16)', width: 1080, height: 1920 },
 ];
 
-export const FLYER_FEATURES = ['AI Tutor', 'Past Questions', 'GPA Tracker', 'CBT Practice'];
+// Every feature a partner can put on the flyer. The first four are on by default.
+export const FLYER_FEATURE_OPTIONS = [
+  'AI Tutor',
+  'Past Questions',
+  'GPA Tracker',
+  'CBT Practice',
+  'Formula Hub',
+  'Study Streaks',
+  'Campus Feed & Groups',
+  'Hostel Finder',
+  'Marketplace',
+];
+
+export const FLYER_FEATURES = FLYER_FEATURE_OPTIONS.slice(0, 4);
 
 export const FLYER_TEMPLATES = [
   { id: 'campus-blue', name: 'Campus Blue', headlineTop: 'HAVE YOU DOWNLOADED', headlineAccent: 'UNIHELP YET?', subhead: 'Your campus. Your tools. One app.', bg: '#f8fafc', bgEnd: '#dbeafe', titleColor: '#0f172a', accentColor: '#1d4ed8', subColor: '#475569', pillBg: '#eff6ff', pillText: '#1e3a8a', footerBg: '#0f172a', footerText: '#ffffff' },

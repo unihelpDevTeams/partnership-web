@@ -12,7 +12,7 @@ const getTemplateBgImage = (id) => {
   if (['midnight-violet', 'royal-gold', 'obsidian-pro', 'plum-studio', 'ocean-deep', 'electric-blue', 'aurora-dark'].includes(id)) return bgViolet
   return bgCampus
 }
-import { FLYER_FEATURES, FLYER_RESOLUTIONS, FLYER_TEMPLATES } from '../data/flyerTemplates'
+import { FLYER_FEATURE_OPTIONS, FLYER_FEATURES, FLYER_RESOLUTIONS, FLYER_TEMPLATES } from '../data/flyerTemplates'
 import { useAuth } from '../context/useAuth'
 import { getPartnerMaterials, getPartnerReferral } from '../services/partnerApi'
 
@@ -32,6 +32,16 @@ export default function Resources() {
   const [customAccent, setCustomAccent] = useState(activeTemplate.headlineAccent)
   const [customSub, setCustomSub] = useState(activeTemplate.subhead)
   const [customFooter, setCustomFooter] = useState('Available on Google Play • Built for students')
+  const [selectedFeatures, setSelectedFeatures] = useState(FLYER_FEATURES)
+
+  // Keep the printed order stable, whatever order the partner ticks them.
+  const flyerFeatures = FLYER_FEATURE_OPTIONS.filter((feature) => selectedFeatures.includes(feature))
+
+  const toggleFeature = (feature) => {
+    setSelectedFeatures((prev) =>
+      prev.includes(feature) ? prev.filter((item) => item !== feature) : [...prev, feature]
+    )
+  }
 
   const qrWrapRef = useRef(null)
 
@@ -120,6 +130,7 @@ export default function Resources() {
 
       const W = activeResolution.width
       const H = activeResolution.height
+      const wide = W / H > 1.2
       const scaleY = H / 1350
       const canvas = document.createElement('canvas')
       canvas.width = W
@@ -137,43 +148,72 @@ export default function Resources() {
       // Subtle decorative glow circle
       ctx.fillStyle = `${activeTemplate.accentColor}18`
       ctx.beginPath()
-      ctx.arc(W * 0.85, H * 0.22, 260, 0, Math.PI * 2)
+      ctx.arc(W * 0.85, H * 0.22, Math.min(W, H) * 0.28, 0, Math.PI * 2)
       ctx.fill()
 
       // Brand header + Logo
-      ctx.drawImage(logoImg, 76, 68 * scaleY, 54, 54)
+      const brandY = wide ? 84 : 68 * scaleY
+      ctx.drawImage(logoImg, 76, brandY, 54, 54)
       ctx.fillStyle = activeTemplate.accentColor
       ctx.font = '900 34px Inter, system-ui, sans-serif'
-      ctx.fillText('UNIHELP', 146, 68 * scaleY + 39)
+      ctx.fillText('UNIHELP', 146, brandY + 39)
 
       // Headline & Subhead
+      const titleY = wide ? 216 : 200 * scaleY
+      const accentY = wide ? 282 : 272 * scaleY
+      const subY = wide ? 336 : 330 * scaleY
       ctx.fillStyle = activeTemplate.titleColor
-      ctx.font = '900 60px Inter, system-ui, sans-serif'
-      ctx.fillText(customTop || activeTemplate.headlineTop, 76, 200 * scaleY)
+      ctx.font = `900 ${wide ? 54 : 60}px Inter, system-ui, sans-serif`
+      ctx.fillText(customTop || activeTemplate.headlineTop, 76, titleY)
       ctx.fillStyle = activeTemplate.accentColor
-      ctx.fillText(customAccent || activeTemplate.headlineAccent, 76, 272 * scaleY)
+      ctx.fillText(customAccent || activeTemplate.headlineAccent, 76, accentY)
 
       ctx.fillStyle = activeTemplate.subColor
-      ctx.font = '600 28px Inter, system-ui, sans-serif'
-      ctx.fillText(customSub || activeTemplate.subhead, 76, 330 * scaleY)
+      ctx.font = `600 ${wide ? 26 : 28}px Inter, system-ui, sans-serif`
+      ctx.fillText(customSub || activeTemplate.subhead, 76, subY)
 
-      // Feature pills (left column)
-      FLYER_FEATURES.forEach((feat, idx) => {
-        const y = 400 * scaleY + idx * (94 * scaleY)
+      // Eye-catchy 15-day Premium badge
+      const badgeText = '15 DAYS FREE PREMIUM'
+      const badgeY = wide ? 366 : 362 * scaleY
+      const badgeH = wide ? 48 : 54
+      ctx.font = `800 ${wide ? 22 : 24}px Inter, system-ui, sans-serif`
+      const badgeW = ctx.measureText(badgeText).width + 60
+      ctx.fillStyle = activeTemplate.accentColor
+      ctx.beginPath()
+      ctx.roundRect(76, badgeY, badgeW, badgeH, badgeH / 2)
+      ctx.fill()
+      ctx.fillStyle = activeTemplate.bg
+      ctx.fillText(badgeText, 106, badgeY + badgeH / 2 + (wide ? 8 : 9))
+
+      // Footer band starts here. The feature list must stop above it.
+      const footerTop = H - (wide ? 230 : 320)
+
+      // Feature pills (left column). Only the features the partner ticked.
+      const pillTop = badgeY + badgeH + (wide ? 26 : 30)
+      const pillLimit = footerTop - 20
+      const featureGap = flyerFeatures.length
+        ? Math.min(wide ? 66 : 94, (pillLimit - pillTop) / flyerFeatures.length)
+        : 0
+      const pillH = Math.max(28, Math.min(wide ? 56 : 70, featureGap - 10))
+      const pillSize = Math.max(13, Math.min(wide ? 24 : 26, pillH * 0.42))
+      flyerFeatures.forEach((feat, idx) => {
+        const y = pillTop + idx * featureGap
         ctx.fillStyle = activeTemplate.pillBg
         ctx.beginPath()
-        ctx.roundRect(76, y, 420, 70, 18)
+        ctx.roundRect(76, y, 420, pillH, 18)
         ctx.fill()
         ctx.fillStyle = activeTemplate.pillText
-        ctx.font = '700 26px Inter, system-ui, sans-serif'
-        ctx.fillText(`✓  ${feat}`, 106, y + 44)
+        ctx.font = `700 ${pillSize}px Inter, system-ui, sans-serif`
+        ctx.fillText(`✓  ${feat}`, 106, y + pillH / 2 + pillSize * 0.36)
       })
 
       // 3D Smartphone App Mockup (right side, tilted with depth & shadow)
-      const phoneX = 580
-      const phoneY = 340 * scaleY
-      const phoneW = 390
-      const phoneH = 660
+      const phoneX = wide ? Math.round(W * 0.62) : 580
+      const phoneY = wide ? 170 : 340 * scaleY
+      const phoneH = Math.min(660, footerTop - 40 - phoneY)
+      const phoneW = Math.round(phoneH * 0.59)
+      const phoneRadius = Math.round(phoneW * 0.12)
+      const phoneEdge = Math.max(8, Math.round(phoneW * 0.03))
 
       ctx.save()
       ctx.translate(phoneX + phoneW / 2, phoneY + phoneH / 2)
@@ -184,7 +224,7 @@ export default function Resources() {
       // 3D side edge thickness
       ctx.fillStyle = '#334155'
       ctx.beginPath()
-      ctx.roundRect(phoneX + 12, phoneY + 8, phoneW, phoneH, 46)
+      ctx.roundRect(phoneX + phoneEdge, phoneY + 8, phoneW, phoneH, phoneRadius)
       ctx.fill()
 
       // Main phone body + drop shadow
@@ -195,16 +235,16 @@ export default function Resources() {
       ctx.shadowOffsetY = 24
       ctx.fillStyle = '#0f172a'
       ctx.beginPath()
-      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 46)
+      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, phoneRadius)
       ctx.fill()
       ctx.restore()
 
       // Clip & draw actual UniHelp app screenshot
       ctx.save()
       ctx.beginPath()
-      ctx.roundRect(phoneX + 12, phoneY + 12, phoneW - 24, phoneH - 24, 36)
+      ctx.roundRect(phoneX + phoneEdge, phoneY + 12, phoneW - phoneEdge * 2, phoneH - 24, phoneRadius * 0.78)
       ctx.clip()
-      ctx.drawImage(screenImg, phoneX + 12, phoneY + 12, phoneW - 24, phoneH - 24)
+      ctx.drawImage(screenImg, phoneX + phoneEdge, phoneY + 12, phoneW - phoneEdge * 2, phoneH - 24)
       ctx.restore()
 
       // Dynamic Island notch
@@ -215,7 +255,6 @@ export default function Resources() {
       ctx.restore()
 
       // Curved bottom footer wave
-      const footerTop = H - 320
       ctx.fillStyle = activeTemplate.footerBg
       ctx.beginPath()
       ctx.moveTo(0, footerTop + 40)
@@ -226,23 +265,29 @@ export default function Resources() {
       ctx.fill()
 
       // QR Code card in footer
+      const qrCardSize = Math.min(220, H - footerTop - 70, wide ? 160 : 220)
+      const qrCardX = 76
+      const qrCardY = footerTop + (H - footerTop - qrCardSize) / 2
+      const qrInset = Math.round(qrCardSize * 0.07)
       ctx.fillStyle = '#ffffff'
       ctx.beginPath()
-      ctx.roundRect(76, footerTop + 56, 220, 220, 24)
+      ctx.roundRect(qrCardX, qrCardY, qrCardSize, qrCardSize, 24)
       ctx.fill()
-      ctx.drawImage(qrImg, 92, footerTop + 72, 188, 188)
+      ctx.drawImage(qrImg, qrCardX + qrInset, qrCardY + qrInset, qrCardSize - qrInset * 2, qrCardSize - qrInset * 2)
 
+      const footerTextX = qrCardX + qrCardSize + 54
+      const qrScale = qrCardSize / 220
       ctx.fillStyle = '#94a3b8'
-      ctx.font = '700 22px Inter, system-ui, sans-serif'
-      ctx.fillText('SCAN TO DOWNLOAD UNIHELP', 330, footerTop + 122)
+      ctx.font = `700 ${Math.max(14, 22 * qrScale)}px Inter, system-ui, sans-serif`
+      ctx.fillText('SCAN TO DOWNLOAD UNIHELP', footerTextX, qrCardY + qrCardSize * 0.3)
 
       ctx.fillStyle = activeTemplate.footerText
-      ctx.font = '800 42px Inter, system-ui, sans-serif'
-      ctx.fillText(`Use Code: ${referralCode}`, 330, footerTop + 184)
+      ctx.font = `800 ${Math.max(20, 42 * qrScale)}px Inter, system-ui, sans-serif`
+      ctx.fillText(`Use Code: ${referralCode}`, footerTextX, qrCardY + qrCardSize * 0.6)
 
       ctx.fillStyle = '#cbd5e1'
-      ctx.font = '500 22px Inter, system-ui, sans-serif'
-      ctx.fillText(customFooter, 330, footerTop + 236)
+      ctx.font = `500 ${Math.max(12, 22 * qrScale)}px Inter, system-ui, sans-serif`
+      ctx.fillText(customFooter, footerTextX, qrCardY + qrCardSize * 0.82)
 
       const link = document.createElement('a')
       link.download = `unihelp-${activeTemplate.id}-${activeResolution.id}-${referralCode}.png`
@@ -330,8 +375,59 @@ export default function Resources() {
           </div>
 
           <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900">3. Choose Features</h2>
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                <span>{flyerFeatures.length} shown</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFeatures(FLYER_FEATURE_OPTIONS)}
+                  className="hover:text-violet-700"
+                >
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFeatures([])}
+                  className="hover:text-violet-700"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500">Tick the features you want on the graphic.</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {FLYER_FEATURE_OPTIONS.map((feature) => {
+                const on = selectedFeatures.includes(feature)
+                return (
+                  <button
+                    key={feature}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleFeature(feature)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      on
+                        ? 'border-violet-600 bg-violet-50 text-violet-700'
+                        : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`grid h-3.5 w-3.5 place-items-center rounded border ${
+                        on ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      {on ? <Check size={10} /> : null}
+                    </span>
+                    {feature}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">3. Customize Text</h2>
+              <h2 className="text-sm font-bold text-slate-900">4. Customize Text</h2>
               <button
                 onClick={resetCustomText}
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-violet-700"
@@ -393,8 +489,15 @@ export default function Resources() {
                 {customSub}
               </p>
 
-              <div className="mt-3 space-y-1.5">
-                {FLYER_FEATURES.map((feat) => (
+              <span
+                className="mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide"
+                style={{ background: activeTemplate.accentColor, color: activeTemplate.bg }}
+              >
+                15 days free Premium
+              </span>
+
+              <div className="mt-2.5 space-y-1.5">
+                {flyerFeatures.map((feat) => (
                   <div
                     key={feat}
                     className="rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
