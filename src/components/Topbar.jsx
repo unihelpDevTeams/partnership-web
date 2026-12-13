@@ -1,13 +1,21 @@
-import { useEffect, useRef } from 'react'
-import { Bell, LogOut, Menu, Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bell, LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import Avatar from './Avatar'
+import { applyTheme } from '../theme'
 
 export default function Topbar({ onMenu }) {
   const { user, logout, partnerProfile } = useAuth()
   const navigate = useNavigate()
   const searchRef = useRef(null)
+  const [theme, setTheme] = useState(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+    setTheme(next)
+  }
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -45,6 +53,15 @@ export default function Topbar({ onMenu }) {
 
       <div className="flex items-center gap-2 sm:gap-3">
         <button
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
+        >
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+
+        <button
           onClick={() => navigate('/notifications')}
           aria-label="Notifications"
           title="Notifications"
@@ -54,19 +71,26 @@ export default function Topbar({ onMenu }) {
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-white" />
         </button>
 
-        <div className="hidden items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 py-1 pl-1.5 pr-2 sm:flex">
-          <Avatar user={user} partnerProfile={partnerProfile} />
-          <div className="flex flex-col text-left leading-tight">
-            <strong className="text-[11px] font-semibold text-slate-800">{user?.displayName || 'Partner'}</strong>
-            <span className="text-[9px] text-slate-400">Administrator</span>
-          </div>
+        <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 py-1 pl-1.5 pr-1.5">
+          <button
+            onClick={() => navigate('/settings')}
+            title="Account settings"
+            aria-label="Account settings"
+            className="flex items-center gap-2.5"
+          >
+            <Avatar user={user} partnerProfile={partnerProfile} />
+            <span className="hidden flex-col text-left leading-tight sm:flex">
+              <strong className="text-[11px] font-semibold text-slate-800">{user?.displayName || 'Partner'}</strong>
+              <span className="text-[9px] text-slate-400">Administrator</span>
+            </span>
+          </button>
           <button
             onClick={logout}
             title="Sign out"
             aria-label="Sign out"
-            className="ml-1 grid h-6 w-6 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+            className="grid h-8 w-8 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
           >
-            <LogOut size={14} />
+            <LogOut size={16} />
           </button>
         </div>
       </div>

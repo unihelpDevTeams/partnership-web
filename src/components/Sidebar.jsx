@@ -1,7 +1,8 @@
-import { Award, Bell, ChartNoAxesCombined, ChevronRight, FileBarChart, Gift, Handshake, HelpCircle, LayoutDashboard, Megaphone, PackageOpen, Settings, ShieldCheck, Store, UsersRound, WalletCards, X, QrCode } from 'lucide-react'
+import { Award, Bell, ChartNoAxesCombined, ChevronRight, FileBarChart, Gift, Handshake, HelpCircle, LayoutDashboard, LogOut, Megaphone, PackageOpen, Settings, ShieldCheck, Store, UsersRound, WalletCards, X, QrCode } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import logo from '../assets/images/icon-square.png'
 import { useAuth } from '../context/useAuth'
+import Avatar from './Avatar'
 
 const navItems = [
   { label: 'Overview', to: '/overview', icon: LayoutDashboard },
@@ -22,7 +23,7 @@ const navItems = [
 ]
 
 export default function Sidebar({ open, onClose }) {
-  const { role, partnerProfile, user } = useAuth()
+  const { role, partnerProfile, user, logout } = useAuth()
   const displayName = partnerProfile?.display_name || partnerProfile?.full_name || user?.displayName || 'Partner'
   const organization = partnerProfile?.organization_name || partnerProfile?.institution || ''
   const roleLabel = role === 'admin' ? 'Administrator' : role === 'applicant' ? 'Applicant' : 'Partner account'
@@ -54,14 +55,24 @@ export default function Sidebar({ open, onClose }) {
         </nav>
 
         <div className="mt-auto shrink-0">
-          <NavLink to={profilePath} onClick={onClose} aria-label={`Open ${displayName}'s profile`} className="mt-2 flex h-16 items-center gap-2 border-t border-slate-100 px-2 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-violet-600">
-            {partnerProfile?.logo_url ? <img src={partnerProfile.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" /> : <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-orange-400 text-sm font-bold text-white">{displayName.slice(0, 1).toUpperCase()}</div>}
-            <div className="min-w-0 flex-1" title={organization || partnerProfile?.email || user?.email || displayName}>
-              <p className="truncate text-[11px] font-bold text-slate-800">{displayName}</p>
-              <p className="mt-1 truncate text-[9px] text-slate-400">{organization || partnerProfile?.email || user?.email || roleLabel}</p>
-            </div>
-            <ChevronRight size={16} className="shrink-0 text-slate-400" />
-          </NavLink>
+          <div className="mt-2 flex items-center gap-2 border-t border-slate-100 px-2 pt-2">
+            <NavLink to={profilePath} onClick={onClose} aria-label={`Open ${displayName}'s profile`} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-violet-600">
+              <Avatar user={user} partnerProfile={partnerProfile} size="h-9 w-9" textClass="text-sm" rounded="rounded-lg" />
+              <div className="min-w-0 flex-1" title={organization || partnerProfile?.email || user?.email || displayName}>
+                <p className="truncate text-[11px] font-bold text-slate-800">{displayName}</p>
+                <p className="mt-1 truncate text-[9px] text-slate-400">{organization || partnerProfile?.email || user?.email || roleLabel}</p>
+              </div>
+              <ChevronRight size={16} className="shrink-0 text-slate-400" />
+            </NavLink>
+            <button
+              onClick={logout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
         </div>
       </aside>
     </>

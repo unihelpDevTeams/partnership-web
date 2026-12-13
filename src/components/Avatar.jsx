@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-// Shows the partner logo, then the account photo, then the name initials.
+// Order: the UniHelp account picture, then the partnership logo, then the initials.
+// The account picture is the one set in the UniHelp app or website for this email.
 export default function Avatar({ user, partnerProfile, size = 'h-7 w-7', textClass = 'text-[10px]', rounded = 'rounded-full' }) {
-  const src = partnerProfile?.logo_url || user?.photoURL || ''
+  const src = partnerProfile?.photo_url || user?.photoURL || partnerProfile?.logo_url || ''
   const [broken, setBroken] = useState(false)
   const initials = String(user?.displayName || user?.email || 'P').slice(0, 2).toUpperCase()
 
