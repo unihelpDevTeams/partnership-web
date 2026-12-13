@@ -39,7 +39,10 @@ export default function AuthPage() {
   if (!authLoading && isPartner) return <Navigate to={location.state?.from || '/overview'} replace />
   if (!authLoading && role === 'applicant') return <Navigate to="/application-status" replace />
 
-  const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  const update = (event) => {
+    setError('')
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  }
 
   const startApplication = (account = user) => {
     setMode('signup')
@@ -127,7 +130,13 @@ export default function AuthPage() {
         'auth/email-already-in-use': 'An account already exists. Sign in with that UniHelp account to apply without duplicating it.',
         'auth/weak-password': 'Use a password with at least 6 characters.',
       }
-      setError(messages[caught.code] || caught.message || 'Unable to complete the request.')
+      const networkFailure = caught instanceof TypeError || /failed to fetch|network ?request failed|load failed/i.test(caught.message || '')
+      setError(
+        messages[caught.code]
+          || (networkFailure
+            ? 'Cannot reach the UniHelp server. Check your internet connection, then try again.'
+            : caught.message || 'Unable to complete the request.'),
+      )
     } finally {
       setLoading(false)
     }
