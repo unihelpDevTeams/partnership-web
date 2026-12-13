@@ -30,8 +30,8 @@ export default function Sidebar({ open, onClose }) {
   const visibleNavItems = role === 'admin' ? [] : navItems
   return (
     <>
-      {open ? <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/25 lg:hidden" /> : null}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-slate-200 bg-white px-3.5 py-5 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      {open ? <button aria-label="Close menu" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-xs transition-opacity lg:hidden" /> : null}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-slate-200/80 bg-white/95 px-3.5 py-5 backdrop-blur-md transition-transform duration-200 ease-out lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex h-12 items-center gap-3 px-2">
           <img src={logo} alt="UniHelp Logo" className="h-9 w-9" />
           <div className="min-w-0 flex-1"><p className="text-sm font-extrabold leading-none text-slate-900">UniHelp</p><p className="mt-1.5 text-[10px] text-slate-400">Partner Portal</p></div>
@@ -41,7 +41,7 @@ export default function Sidebar({ open, onClose }) {
         <nav aria-label="Main navigation" className="mt-7 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]">
           <p className="mb-2 px-3 text-[9px] font-bold uppercase tracking-wider text-slate-400">{role === 'admin' ? 'Administration' : 'Workspace'}</p>
           {visibleNavItems.map(({ label, to, icon: Icon, count }) => (
-            <NavLink key={to} to={to} onClick={onClose} className={({ isActive }) => `relative mb-1 flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${isActive ? 'bg-violet-50 font-bold text-violet-700 before:absolute before:-left-3.5 before:h-6 before:w-1 before:rounded-r before:bg-violet-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}>
+            <NavLink key={to} to={to} onClick={onClose} className={({ isActive }) => `relative mb-1 flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 ${isActive ? 'bg-violet-50/90 font-bold text-violet-700 shadow-2xs before:absolute before:-left-3.5 before:h-6 before:w-1 before:rounded-r before:bg-violet-600' : 'text-slate-500 hover:translate-x-0.5 hover:bg-slate-50 hover:text-slate-900'}`}>
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>{count ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700">{count}</span> : null}
             </NavLink>
           ))}
