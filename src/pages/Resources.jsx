@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download, FileText, Link2, Sparkles } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useAuth } from '../context/useAuth'
@@ -9,6 +9,7 @@ export default function Resources() {
   const [materials, setMaterials] = useState([])
   const [error, setError] = useState('')
   const [copiedId, setCopiedId] = useState('')
+  const qrWrapRef = useRef(null)
 
   const referralCode = partnerProfile?.referral_code || partnerProfile?.code || 'UNIHELP10'
   const referralLink = `https://myunihelp.com.ng/?ref=${encodeURIComponent(referralCode)}`
@@ -40,7 +41,68 @@ export default function Resources() {
       .catch((caught) => {
         if (active) setError(caught.message || 'Unable to load resources.')
       })
-    return () => {
+    const downloadFlyerPng = () => {
+    const svg = qrWrapRef.current?.querySelector('svg')
+    if (!svg) return
+    const svgData = new XMLSerializer().serializeToString(svg)
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(svgBlob)
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1080
+      canvas.height = 1350
+      const ctx = canvas.getContext('2d')
+
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1350)
+      grad.addColorStop(0, '#6d28d9')
+      grad.addColorStop(0.5, '#4338ca')
+      grad.addColorStop(1, '#312e81')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1080, 1350)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '800 68px Inter, system-ui, sans-serif'
+      ctx.fillText('Study Smarter', 88, 220)
+      ctx.fillText('with UniHelp', 88, 305)
+
+      ctx.fillStyle = '#e0e7ff'
+      ctx.font = '600 32px Inter, system-ui, sans-serif'
+      ctx.fillText('Past Questions  •  Formula Hub  •  Campus Chat', 88, 385)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.roundRect(88, 500, 904, 520, 36)
+      ctx.fill()
+
+      ctx.drawImage(img, 148, 560, 400, 400)
+
+      ctx.fillStyle = '#64748b'
+      ctx.font = '700 26px Inter, system-ui, sans-serif'
+      ctx.fillText('SCAN TO DOWNLOAD', 590, 680)
+
+      ctx.fillStyle = '#0f172a'
+      ctx.font = '800 40px Inter, system-ui, sans-serif'
+      ctx.fillText(`Code: ${referralCode}`, 590, 750)
+
+      ctx.fillStyle = '#6d28d9'
+      ctx.font = '600 24px Inter, system-ui, sans-serif'
+      ctx.fillText('myunihelp.com.ng', 590, 815)
+
+      ctx.fillStyle = '#c7d2fe'
+      ctx.font = '500 28px Inter, system-ui, sans-serif'
+      ctx.fillText('Join thousands of students studying smarter on UniHelp.', 88, 1220)
+
+      const link = document.createElement('a')
+      link.download = `unihelp-flyer-${referralCode}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
+  }
+
+  return () => {
       active = false
     }
   }, [])
@@ -53,6 +115,67 @@ export default function Resources() {
     } catch {
       // Clipboard may be blocked in insecure contexts
     }
+  }
+
+  const downloadFlyerPng = () => {
+    const svg = qrWrapRef.current?.querySelector('svg')
+    if (!svg) return
+    const svgData = new XMLSerializer().serializeToString(svg)
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(svgBlob)
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1080
+      canvas.height = 1350
+      const ctx = canvas.getContext('2d')
+
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1350)
+      grad.addColorStop(0, '#6d28d9')
+      grad.addColorStop(0.5, '#4338ca')
+      grad.addColorStop(1, '#312e81')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1080, 1350)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '800 68px Inter, system-ui, sans-serif'
+      ctx.fillText('Study Smarter', 88, 220)
+      ctx.fillText('with UniHelp', 88, 305)
+
+      ctx.fillStyle = '#e0e7ff'
+      ctx.font = '600 32px Inter, system-ui, sans-serif'
+      ctx.fillText('Past Questions  •  Formula Hub  •  Campus Chat', 88, 385)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.roundRect(88, 500, 904, 520, 36)
+      ctx.fill()
+
+      ctx.drawImage(img, 148, 560, 400, 400)
+
+      ctx.fillStyle = '#64748b'
+      ctx.font = '700 26px Inter, system-ui, sans-serif'
+      ctx.fillText('SCAN TO DOWNLOAD', 590, 680)
+
+      ctx.fillStyle = '#0f172a'
+      ctx.font = '800 40px Inter, system-ui, sans-serif'
+      ctx.fillText(`Code: ${referralCode}`, 590, 750)
+
+      ctx.fillStyle = '#6d28d9'
+      ctx.font = '600 24px Inter, system-ui, sans-serif'
+      ctx.fillText('myunihelp.com.ng', 590, 815)
+
+      ctx.fillStyle = '#c7d2fe'
+      ctx.font = '500 28px Inter, system-ui, sans-serif'
+      ctx.fillText('Join thousands of students studying smarter on UniHelp.', 88, 1220)
+
+      const link = document.createElement('a')
+      link.download = `unihelp-flyer-${referralCode}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
   }
 
   return (
@@ -87,7 +210,68 @@ export default function Resources() {
           <div className="mt-4 space-y-3">
             {captions.map((item) => {
               const copied = copiedId === item.id
-              return (
+              const downloadFlyerPng = () => {
+    const svg = qrWrapRef.current?.querySelector('svg')
+    if (!svg) return
+    const svgData = new XMLSerializer().serializeToString(svg)
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(svgBlob)
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1080
+      canvas.height = 1350
+      const ctx = canvas.getContext('2d')
+
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1350)
+      grad.addColorStop(0, '#6d28d9')
+      grad.addColorStop(0.5, '#4338ca')
+      grad.addColorStop(1, '#312e81')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, 1080, 1350)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '800 68px Inter, system-ui, sans-serif'
+      ctx.fillText('Study Smarter', 88, 220)
+      ctx.fillText('with UniHelp', 88, 305)
+
+      ctx.fillStyle = '#e0e7ff'
+      ctx.font = '600 32px Inter, system-ui, sans-serif'
+      ctx.fillText('Past Questions  •  Formula Hub  •  Campus Chat', 88, 385)
+
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.roundRect(88, 500, 904, 520, 36)
+      ctx.fill()
+
+      ctx.drawImage(img, 148, 560, 400, 400)
+
+      ctx.fillStyle = '#64748b'
+      ctx.font = '700 26px Inter, system-ui, sans-serif'
+      ctx.fillText('SCAN TO DOWNLOAD', 590, 680)
+
+      ctx.fillStyle = '#0f172a'
+      ctx.font = '800 40px Inter, system-ui, sans-serif'
+      ctx.fillText(`Code: ${referralCode}`, 590, 750)
+
+      ctx.fillStyle = '#6d28d9'
+      ctx.font = '600 24px Inter, system-ui, sans-serif'
+      ctx.fillText('myunihelp.com.ng', 590, 815)
+
+      ctx.fillStyle = '#c7d2fe'
+      ctx.font = '500 28px Inter, system-ui, sans-serif'
+      ctx.fillText('Join thousands of students studying smarter on UniHelp.', 88, 1220)
+
+      const link = document.createElement('a')
+      link.download = `unihelp-flyer-${referralCode}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+      URL.revokeObjectURL(url)
+    }
+    img.src = url
+  }
+
+  return (
                 <div key={item.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold text-slate-700">{item.label}</span>
@@ -118,7 +302,7 @@ export default function Resources() {
             </p>
           </div>
 
-          <div className="my-5 flex items-center gap-4 rounded-xl bg-white p-3.5 text-slate-900">
+          <div ref={qrWrapRef} className="my-5 flex items-center gap-4 rounded-xl bg-white p-3.5 text-slate-900">
             <QRCodeSVG value={referralLink} size={84} level="M" />
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Scan to download</p>
@@ -127,9 +311,18 @@ export default function Resources() {
             </div>
           </div>
 
-          <p className="text-[11px] text-violet-200">
-            Screenshot or print this card for notice boards, hostels, and WhatsApp Status.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-violet-200">
+              Ready for WhatsApp Status, Instagram, or print.
+            </p>
+            <button
+              onClick={downloadFlyerPng}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[11px] font-bold text-violet-700 shadow-xs transition hover:bg-violet-50"
+            >
+              <Download size={14} />
+              Download Flyer (PNG)
+            </button>
+          </div>
         </div>
       </section>
 

@@ -30,7 +30,9 @@ function ProtectedLayout() {
   }
 
   if (role === 'admin') {
-    return location.pathname === '/admin' ? <Outlet /> : <Navigate to="/admin" replace />
+    return location.pathname === '/admin' || location.pathname === '/materials'
+      ? <Outlet />
+      : <Navigate to="/admin" replace />
   }
 
   if (!user || !isPartner) {

@@ -45,7 +45,12 @@ export default function Sidebar({ open, onClose }) {
               <Icon size={18} strokeWidth={1.9} /><span>{label}</span>{count ? <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700">{count}</span> : null}
             </NavLink>
           ))}
-          {role === 'admin' ? <NavLink to="/admin" onClick={onClose} className={({ isActive }) => `relative mb-1 mt-2 flex h-11 items-center gap-3 rounded-lg px-3 text-sm ${isActive ? 'bg-violet-50 font-bold text-violet-700' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}><ShieldCheck size={18} /><span>Admin</span></NavLink> : null}
+          {role === 'admin' ? (
+            <>
+              <NavLink to="/admin" onClick={onClose} className={({ isActive }) => `relative mb-1 mt-2 flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 ${isActive ? 'bg-violet-50/90 font-bold text-violet-700 shadow-2xs' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}><ShieldCheck size={18} /><span>Admin</span></NavLink>
+              <NavLink to="/materials" onClick={onClose} className={({ isActive }) => `relative mb-1 flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-all duration-150 ${isActive ? 'bg-violet-50/90 font-bold text-violet-700 shadow-2xs' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}><PackageOpen size={18} /><span>Promotional Materials</span></NavLink>
+            </>
+          ) : null}
         </nav>
 
         <div className="mt-auto shrink-0">
