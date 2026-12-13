@@ -17,7 +17,9 @@ import { useAuth } from '../context/useAuth'
 import { getPartnerMaterials, getPartnerReferral } from '../services/partnerApi'
 
 export default function Resources() {
-  const { partnerProfile } = useAuth()
+  const { partnerProfile, role } = useAuth()
+  // Only an active partner account can read the partner-only endpoints.
+  const isActivePartner = role === 'partner'
   const [materials, setMaterials] = useState([])
   const [referral, setReferral] = useState(null)
   const [error, setError] = useState('')
@@ -84,6 +86,8 @@ export default function Resources() {
 
   useEffect(() => {
     let active = true
+    // No partner data for an admin or a pending applicant.
+    if (!isActivePartner) return undefined
     Promise.allSettled([getPartnerMaterials(), getPartnerReferral()]).then(([matRes, refRes]) => {
       if (!active) return
       if (matRes.status === 'fulfilled') {
@@ -98,7 +102,7 @@ export default function Resources() {
     return () => {
       active = false
     }
-  }, [])
+  }, [isActivePartner])
 
   const copyText = async (id, text) => {
     try {
@@ -358,15 +362,23 @@ export default function Resources() {
         </div>
       </div>
 
-      {error ? (
+      {!isActivePartner ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          {role === 'admin'
+            ? 'You are signed in as an administrator. The shared assets list needs an active partner account. The flyer studio below works for you.'
+            : role === 'applicant'
+              ? 'Your application is still under review. The shared assets list opens when a UniHelp admin approves your partnership. You can still make flyers below.'
+              : 'This account is not an active partner yet. The shared assets list opens after approval. You can still make flyers below.'}
+        </div>
+      ) : error ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
           {error}
         </div>
       ) : null}
 
       {/* Flyer Studio: 20 Templates + Resolution + Custom Editor + Live Preview */}
-      <section className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-5">
           <div>
             <h2 className="text-sm font-bold text-slate-900">1. Choose a Design (20 Templates)</h2>
             <div className="mt-3 grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
@@ -504,10 +516,10 @@ export default function Resources() {
         </div>
 
         {/* Live Poster Preview: real canvas at the exact chosen size */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <canvas
             ref={previewRef}
-            className="mx-auto block h-auto w-full rounded-lg shadow-sm"
+            className="mx-auto block h-auto w-full max-w-full rounded-lg shadow-sm"
             aria-label="Flyer preview"
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -59,11 +59,11 @@ export default function App() {
         <Route path="/auth" element={<AuthPage />} />
         <Route element={<ProtectedLayout />}>
           <Route element={
-            <div className="min-h-screen bg-slate-50">
+            <div className="min-h-screen overflow-x-hidden bg-slate-50">
               <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
-              <div className="min-w-0 lg:pl-60">
+              <div className="min-w-0 overflow-x-hidden lg:pl-60">
                 <Topbar onMenu={() => setMobileOpen(true)} />
-                <main className="mx-auto max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8"><Outlet /></main>
+                <main className="mx-auto w-full max-w-[1380px] min-w-0 px-4 py-6 sm:px-6 lg:px-8"><Outlet /></main>
               </div>
             </div>
           }>
