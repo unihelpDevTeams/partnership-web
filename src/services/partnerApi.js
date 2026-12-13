@@ -1,7 +1,8 @@
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
-import { auth, storage } from '../firebase'
+import { auth } from '../firebase'
 
 const API_URL = (import.meta.env.VITE_API_URL || 'https://unihelp-backend-dg0o.onrender.com').replace(/\/$/, '')
+const CLOUDINARY_CLOUD = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dv7obvblo'
+const CLOUDINARY_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'Unihelp'
 
 export async function partnerApi(path, { method = 'GET', body, signal } = {}) {
   const user = auth.currentUser
@@ -26,14 +27,28 @@ export async function partnerApi(path, { method = 'GET', body, signal } = {}) {
   return data
 }
 
+// Uploads go to Cloudinary, the same service the UniHelp app uses.
+// Firebase Storage is not set up for this project, so it is not used here.
 export async function uploadPartnerImage(kind, file) {
   const user = auth.currentUser
   if (!user) throw new Error('Sign in before uploading partner images.')
   if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file.')
   if (file.size > 5 * 1024 * 1024) throw new Error('Images must be 5 MB or smaller.')
-  const imageRef = ref(storage, `partner-media/${user.uid}/${kind}/${crypto.randomUUID()}`)
-  await uploadBytes(imageRef, file, { contentType: file.type })
-  return getDownloadURL(imageRef)
+
+  const form = new FormData()
+  form.append('upload_preset', CLOUDINARY_PRESET)
+  form.append('folder', `partner-media/${user.uid}`)
+  form.append('file', file)
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/image/upload`, {
+    method: 'POST',
+    body: form,
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.secure_url) {
+    throw new Error(data.error?.message || 'The image could not be uploaded. Try again.')
+  }
+  return data.secure_url
 }
 
 export const getPartnerAccess = () => partnerApi('/api/partners/access')
