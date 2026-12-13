@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Download, FileText, Link2, RotateCcw, Sparkles } from 'lucide-react'
+import { Check, Copy, Download, FileText, Link2, RotateCcw } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import logo from '../assets/images/icon-square.png'
 import appScreen from '../assets/images/unihelp-app-screen.jpg'
@@ -14,11 +14,12 @@ const getTemplateBgImage = (id) => {
 }
 import { FLYER_FEATURES, FLYER_RESOLUTIONS, FLYER_TEMPLATES } from '../data/flyerTemplates'
 import { useAuth } from '../context/useAuth'
-import { getPartnerMaterials } from '../services/partnerApi'
+import { getPartnerMaterials, getPartnerReferral } from '../services/partnerApi'
 
 export default function Resources() {
   const { partnerProfile } = useAuth()
   const [materials, setMaterials] = useState([])
+  const [referral, setReferral] = useState(null)
   const [error, setError] = useState('')
   const [copiedId, setCopiedId] = useState('')
 
@@ -34,8 +35,8 @@ export default function Resources() {
 
   const qrWrapRef = useRef(null)
 
-  const referralCode = partnerProfile?.referral_code || partnerProfile?.code || 'UNIHELP10'
-  const referralLink = `https://myunihelp.com.ng/?ref=${encodeURIComponent(referralCode)}`
+  const referralCode = referral?.referralCode || partnerProfile?.referral_code || partnerProfile?.code || 'UNIHELP10'
+  const referralLink = referral?.referralUrl || `https://myunihelp.com.ng/?ref=${encodeURIComponent(referralCode)}`
 
   const selectTemplate = (tpl) => {
     setTemplateId(tpl.id)
@@ -71,13 +72,17 @@ export default function Resources() {
 
   useEffect(() => {
     let active = true
-    getPartnerMaterials()
-      .then((result) => {
-        if (active) setMaterials(result.materials || [])
-      })
-      .catch((caught) => {
-        if (active) setError(caught.message || 'Unable to load resources.')
-      })
+    Promise.allSettled([getPartnerMaterials(), getPartnerReferral()]).then(([matRes, refRes]) => {
+      if (!active) return
+      if (matRes.status === 'fulfilled') {
+        setMaterials(matRes.value?.materials || [])
+      } else {
+        setError(matRes.reason?.message || 'Unable to load resources.')
+      }
+      if (refRes.status === 'fulfilled' && refRes.value) {
+        setReferral(refRes.value)
+      }
+    })
     return () => {
       active = false
     }
@@ -266,7 +271,6 @@ export default function Resources() {
           <h1 className="text-2xl font-bold text-slate-900">Promotional Materials</h1>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700">
-          <Sparkles size={14} />
           Earn 10% on every Premium upgrade
         </div>
       </div>
