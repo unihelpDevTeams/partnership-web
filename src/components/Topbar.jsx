@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import { Bell, LogOut, Menu, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
+import Avatar from './Avatar'
 
 export default function Topbar({ onMenu }) {
-  const { user, logout } = useAuth()
+  const { user, logout, partnerProfile } = useAuth()
   const navigate = useNavigate()
   const searchRef = useRef(null)
 
@@ -18,8 +19,6 @@ export default function Topbar({ onMenu }) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-
-  const initials = String(user?.displayName || user?.email || 'P').slice(0, 2).toUpperCase()
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
@@ -56,9 +55,7 @@ export default function Topbar({ onMenu }) {
         </button>
 
         <div className="hidden items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 py-1 pl-1.5 pr-2 sm:flex">
-          <div className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-[10px] font-bold text-white shadow-xs">
-            {initials}
-          </div>
+          <Avatar user={user} partnerProfile={partnerProfile} />
           <div className="flex flex-col text-left leading-tight">
             <strong className="text-[11px] font-semibold text-slate-800">{user?.displayName || 'Partner'}</strong>
             <span className="text-[9px] text-slate-400">Administrator</span>
