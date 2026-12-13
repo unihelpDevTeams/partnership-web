@@ -29,7 +29,7 @@ export default function Topbar({ onMenu }) {
   }, [])
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 w-full min-w-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8">
       <button
         onClick={onMenu}
         aria-label="Open menu"
@@ -38,7 +38,7 @@ export default function Topbar({ onMenu }) {
         <Menu size={20} />
       </button>
 
-      <div className="flex h-9 max-w-80 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-slate-400 transition focus-within:border-violet-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-violet-100 sm:w-80 sm:flex-none">
+      <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-slate-400 transition focus-within:border-violet-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-violet-100 sm:max-w-80">
         <Search size={16} className="shrink-0" />
         <input
           ref={searchRef}
@@ -51,7 +51,7 @@ export default function Topbar({ onMenu }) {
         </kbd>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <button
           onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -79,8 +79,8 @@ export default function Topbar({ onMenu }) {
             className="flex items-center gap-2.5"
           >
             <Avatar user={user} partnerProfile={partnerProfile} />
-            <span className="hidden flex-col text-left leading-tight sm:flex">
-              <strong className="text-[11px] font-semibold text-slate-800">{user?.displayName || 'Partner'}</strong>
+            <span className="hidden min-w-0 flex-col text-left leading-tight lg:flex">
+              <strong className="max-w-40 truncate text-[11px] font-semibold text-slate-800">{user?.displayName || 'Partner'}</strong>
               <span className="text-[9px] text-slate-400">Administrator</span>
             </span>
           </button>
