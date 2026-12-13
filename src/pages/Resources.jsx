@@ -180,10 +180,13 @@ export default function Resources() {
     ctx.font = `600 ${wide ? 26 : 28}px Inter, system-ui, sans-serif`
     ctx.fillText(customSub || activeTemplate.subhead, 76, subY)
 
-    // Premium offer card (gold) in the marked left area
+    // Footer band starts here. The left column must stop above it.
+    const footerTop = H - (wide ? 230 : 320)
+
+    // Premium offer card (gold): below the features and above the QR code
     const badgeText = '15 DAYS FREE PREMIUM'
-    const badgeY = wide ? 366 : 362 * scaleY
     const badgeH = wide ? 58 : 64
+    const badgeY = footerTop - badgeH - (wide ? 22 : 26)
     ctx.font = `900 ${wide ? 26 : 28}px Inter, system-ui, sans-serif`
     const badgeW = ctx.measureText(badgeText).width + 76
     const badgeGrad = ctx.createLinearGradient(76, badgeY, 76 + badgeW, badgeY + badgeH)
@@ -211,17 +214,15 @@ export default function Resources() {
     ctx.fillText(badgeText, 76 + 38, badgeY + badgeH / 2 - 1)
     ctx.textBaseline = 'alphabetic'
 
-    // Footer band starts here. The feature list must stop above it.
-    const footerTop = H - (wide ? 230 : 320)
-
-    // Feature pills (left column). Only the features the partner ticked.
-    const pillTop = badgeY + badgeH + (wide ? 26 : 30)
-    const pillLimit = footerTop - 20
-    const featureGap = flyerFeatures.length
-      ? Math.min(wide ? 66 : 94, (pillLimit - pillTop) / flyerFeatures.length)
-      : 0
-    const pillH = Math.max(28, Math.min(wide ? 56 : 70, featureGap - 10))
-    const pillSize = Math.max(13, Math.min(wide ? 24 : 26, pillH * 0.42))
+    // Feature pills (left column), between the subhead and the premium card.
+    // Only the features the partner ticked.
+    const pillTop = subY + (wide ? 42 : 46)
+    const pillLimit = badgeY - (wide ? 26 : 30)
+    const rows = Math.max(1, flyerFeatures.length)
+    const rowH = (pillLimit - pillTop) / rows
+    const featureGap = Math.min(wide ? 66 : 94, Math.max(16, rowH))
+    const pillH = Math.max(18, Math.min(wide ? 56 : 70, Math.min(featureGap, rowH) - 8))
+    const pillSize = Math.max(11, Math.min(wide ? 24 : 26, pillH * 0.45))
     flyerFeatures.forEach((feat, idx) => {
       const y = pillTop + idx * featureGap
       ctx.fillStyle = activeTemplate.pillBg
