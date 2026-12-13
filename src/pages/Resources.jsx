@@ -2,6 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download, FileText, Link2, RotateCcw, Sparkles } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import logo from '../assets/images/icon-square.png'
+import appScreen from '../assets/images/unihelp-app-screen.jpg'
+import bgCampus from '../assets/images/flyer-bg-campus.jpg'
+import bgViolet from '../assets/images/flyer-bg-violet.jpg'
+import bgEmerald from '../assets/images/flyer-bg-emerald.jpg'
+
+const getTemplateBgImage = (id) => {
+  if (['emerald-campus', 'cyber-teal', 'mint-fresh', 'forest-night'].includes(id)) return bgEmerald
+  if (['midnight-violet', 'royal-gold', 'obsidian-pro', 'plum-studio', 'ocean-deep', 'electric-blue', 'aurora-dark'].includes(id)) return bgViolet
+  return bgCampus
+}
 import { FLYER_FEATURES, FLYER_RESOLUTIONS, FLYER_TEMPLATES } from '../data/flyerTemplates'
 import { useAuth } from '../context/useAuth'
 import { getPartnerMaterials } from '../services/partnerApi'
@@ -92,12 +102,16 @@ export default function Resources() {
 
     const qrImg = new Image()
     const logoImg = new Image()
+    const bgImg = new Image()
+    const screenImg = new Image()
     logoImg.crossOrigin = 'anonymous'
+    bgImg.crossOrigin = 'anonymous'
+    screenImg.crossOrigin = 'anonymous'
 
     let loaded = 0
-    const onBothLoaded = () => {
+    const onAllLoaded = () => {
       loaded += 1
-      if (loaded < 2) return
+      if (loaded < 4) return
 
       const W = activeResolution.width
       const H = activeResolution.height
@@ -107,10 +121,11 @@ export default function Resources() {
       canvas.height = H
       const ctx = canvas.getContext('2d')
 
-      // Background gradient
+      // Background image + subtle template tint
+      ctx.drawImage(bgImg, 0, 0, W, H)
       const grad = ctx.createLinearGradient(0, 0, W, H)
-      grad.addColorStop(0, activeTemplate.bg)
-      grad.addColorStop(1, activeTemplate.bgEnd)
+      grad.addColorStop(0, `${activeTemplate.bg}cc`)
+      grad.addColorStop(1, `${activeTemplate.bgEnd}b3`)
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, W, H)
 
@@ -149,58 +164,50 @@ export default function Resources() {
         ctx.fillText(`✓  ${feat}`, 106, y + 44)
       })
 
-      // Smartphone App Mockup (right side)
-      const phoneX = 560
-      const phoneY = 365 * scaleY
-      const phoneW = 430
-      const phoneH = 620
+      // 3D Smartphone App Mockup (right side, tilted with depth & shadow)
+      const phoneX = 580
+      const phoneY = 340 * scaleY
+      const phoneW = 390
+      const phoneH = 660
+
       ctx.save()
-      ctx.shadowColor = 'rgba(15, 23, 42, 0.28)'
-      ctx.shadowBlur = 32
-      ctx.shadowOffsetY = 16
+      ctx.translate(phoneX + phoneW / 2, phoneY + phoneH / 2)
+      ctx.rotate(-0.04)
+      ctx.transform(1, -0.05, 0.03, 1, 0, 0)
+      ctx.translate(-(phoneX + phoneW / 2), -(phoneY + phoneH / 2))
+
+      // 3D side edge thickness
+      ctx.fillStyle = '#334155'
+      ctx.beginPath()
+      ctx.roundRect(phoneX + 12, phoneY + 8, phoneW, phoneH, 46)
+      ctx.fill()
+
+      // Main phone body + drop shadow
+      ctx.save()
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.42)'
+      ctx.shadowBlur = 40
+      ctx.shadowOffsetX = -18
+      ctx.shadowOffsetY = 24
       ctx.fillStyle = '#0f172a'
       ctx.beginPath()
-      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 44)
+      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 46)
       ctx.fill()
       ctx.restore()
 
-      // Phone screen
-      ctx.fillStyle = '#f8fafc'
+      // Clip & draw actual UniHelp app screenshot
+      ctx.save()
       ctx.beginPath()
-      ctx.roundRect(phoneX + 14, phoneY + 14, phoneW - 28, phoneH - 28, 34)
-      ctx.fill()
+      ctx.roundRect(phoneX + 12, phoneY + 12, phoneW - 24, phoneH - 24, 36)
+      ctx.clip()
+      ctx.drawImage(screenImg, phoneX + 12, phoneY + 12, phoneW - 24, phoneH - 24)
+      ctx.restore()
 
-      // Phone top app bar
-      ctx.fillStyle = activeTemplate.footerBg
+      // Dynamic Island notch
+      ctx.fillStyle = '#09090b'
       ctx.beginPath()
-      ctx.roundRect(phoneX + 14, phoneY + 14, phoneW - 28, 120, [34, 34, 18, 18])
+      ctx.roundRect(phoneX + phoneW / 2 - 42, phoneY + 22, 84, 20, 10)
       ctx.fill()
-      ctx.fillStyle = '#ffffff'
-      ctx.font = '800 22px Inter, system-ui, sans-serif'
-      ctx.fillText('Good morning, Student', phoneX + 38, phoneY + 76)
-      ctx.fillStyle = '#cbd5e1'
-      ctx.font = '500 16px Inter, system-ui, sans-serif'
-      ctx.fillText('Ready to study smarter?', phoneX + 38, phoneY + 106)
-
-      // Phone Quick Access cards
-      const cardColors = ['#dbeafe', '#dcfce7', '#ede9fe', '#ffedd5']
-      const cardTitles = ['Study Tools', 'AI Tutor', 'GPA Tracker', 'Campus Feed']
-      cardTitles.forEach((title, i) => {
-        const col = i % 2
-        const row = Math.floor(i / 2)
-        const cx = phoneX + 32 + col * 188
-        const cy = phoneY + 162 + row * 130
-        ctx.fillStyle = cardColors[i]
-        ctx.beginPath()
-        ctx.roundRect(cx, cy, 174, 112, 18)
-        ctx.fill()
-        ctx.fillStyle = '#0f172a'
-        ctx.font = '700 18px Inter, system-ui, sans-serif'
-        ctx.fillText(title, cx + 16, cy + 54)
-        ctx.fillStyle = '#475569'
-        ctx.font = '500 13px Inter, system-ui, sans-serif'
-        ctx.fillText('Open →', cx + 16, cy + 84)
-      })
+      ctx.restore()
 
       // Curved bottom footer wave
       const footerTop = H - 320
@@ -239,10 +246,14 @@ export default function Resources() {
       URL.revokeObjectURL(qrUrl)
     }
 
-    qrImg.onload = onBothLoaded
-    logoImg.onload = onBothLoaded
+    qrImg.onload = onAllLoaded
+    logoImg.onload = onAllLoaded
+    bgImg.onload = onAllLoaded
+    screenImg.onload = onAllLoaded
     qrImg.src = qrUrl
     logoImg.src = logo
+    bgImg.src = getTemplateBgImage(activeTemplate.id)
+    screenImg.src = appScreen
   }
 
   return (
@@ -355,7 +366,14 @@ export default function Resources() {
         </div>
 
         {/* Live Poster Preview */}
-        <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 shadow-sm" style={{ background: `linear-gradient(155deg, ${activeTemplate.bg}, ${activeTemplate.bgEnd})` }}>
+        <div
+          className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 shadow-sm"
+          style={{
+            backgroundImage: `linear-gradient(155deg, ${activeTemplate.bg}cc, ${activeTemplate.bgEnd}b3), url(${getTemplateBgImage(activeTemplate.id)})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
           <div className="grid gap-4 p-5 sm:grid-cols-[1.15fr_0.85fr]">
             <div>
               <div className="flex items-center gap-2">
@@ -384,17 +402,24 @@ export default function Resources() {
               </div>
             </div>
 
-            {/* Mini Phone Mockup Preview */}
-            <div className="hidden rounded-2xl border-4 border-slate-900 bg-slate-50 p-2 shadow-lg sm:block">
-              <div className="rounded-xl p-2 text-white" style={{ background: activeTemplate.footerBg }}>
-                <p className="text-[9px] font-bold">Good morning, Student</p>
-                <p className="text-[7px] text-slate-300">Ready to study smarter?</p>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <div className="rounded-lg bg-blue-100 p-1.5 text-[8px] font-bold text-slate-800">Study Tools</div>
-                <div className="rounded-lg bg-emerald-100 p-1.5 text-[8px] font-bold text-slate-800">AI Tutor</div>
-                <div className="rounded-lg bg-violet-100 p-1.5 text-[8px] font-bold text-slate-800">GPA Tracker</div>
-                <div className="rounded-lg bg-orange-100 p-1.5 text-[8px] font-bold text-slate-800">Campus Feed</div>
+            {/* 3D Phone Mockup Preview with Actual App Screenshot */}
+            <div
+              className="hidden items-center justify-center sm:flex"
+              style={{ perspective: '900px' }}
+            >
+              <div
+                className="relative overflow-hidden rounded-[22px] border-[5px] border-slate-900 bg-slate-900 shadow-2xl"
+                style={{
+                  transform: 'rotateY(-14deg) rotateX(4deg) rotateZ(-2deg)',
+                  boxShadow: '10px 16px 28px rgba(15, 23, 42, 0.4)',
+                }}
+              >
+                <div className="mx-auto mt-1 h-2 w-10 rounded-full bg-slate-950" />
+                <img
+                  src={appScreen}
+                  alt="UniHelp App"
+                  className="mt-0.5 h-56 w-28 rounded-[16px] object-cover object-top"
+                />
               </div>
             </div>
           </div>
