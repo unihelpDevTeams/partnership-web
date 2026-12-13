@@ -172,18 +172,36 @@ export default function Resources() {
       ctx.font = `600 ${wide ? 26 : 28}px Inter, system-ui, sans-serif`
       ctx.fillText(customSub || activeTemplate.subhead, 76, subY)
 
-      // Eye-catchy 15-day Premium badge
+      // Premium offer card (gold) in the marked left area
       const badgeText = '15 DAYS FREE PREMIUM'
       const badgeY = wide ? 366 : 362 * scaleY
-      const badgeH = wide ? 48 : 54
-      ctx.font = `800 ${wide ? 22 : 24}px Inter, system-ui, sans-serif`
-      const badgeW = ctx.measureText(badgeText).width + 60
-      ctx.fillStyle = activeTemplate.accentColor
+      const badgeH = wide ? 58 : 64
+      ctx.font = `900 ${wide ? 26 : 28}px Inter, system-ui, sans-serif`
+      const badgeW = ctx.measureText(badgeText).width + 76
+      const badgeGrad = ctx.createLinearGradient(76, badgeY, 76 + badgeW, badgeY + badgeH)
+      badgeGrad.addColorStop(0, '#fef3c7')
+      badgeGrad.addColorStop(0.45, '#fbbf24')
+      badgeGrad.addColorStop(1, '#f59e0b')
+      // Soft glow so the offer reads as a premium highlight
+      ctx.save()
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.55)'
+      ctx.shadowBlur = 28
+      ctx.shadowOffsetY = 8
+      ctx.fillStyle = badgeGrad
       ctx.beginPath()
       ctx.roundRect(76, badgeY, badgeW, badgeH, badgeH / 2)
       ctx.fill()
-      ctx.fillStyle = activeTemplate.bg
-      ctx.fillText(badgeText, 106, badgeY + badgeH / 2 + (wide ? 8 : 9))
+      ctx.restore()
+      // Thin light edge for a polished premium finish
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.roundRect(78, badgeY + 2, badgeW - 4, badgeH - 4, (badgeH - 4) / 2)
+      ctx.stroke()
+      ctx.fillStyle = '#451a03'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(badgeText, 76 + 38, badgeY + badgeH / 2 - 1)
+      ctx.textBaseline = 'alphabetic'
 
       // Footer band starts here. The feature list must stop above it.
       const footerTop = H - (wide ? 230 : 320)
@@ -490,8 +508,8 @@ export default function Resources() {
               </p>
 
               <span
-                className="mt-2 inline-flex rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide"
-                style={{ background: activeTemplate.accentColor, color: activeTemplate.bg }}
+                className="mt-2 inline-flex rounded-full border border-white/70 px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#451a03] shadow-[0_6px_18px_rgba(245,158,11,0.55)]"
+                style={{ backgroundImage: 'linear-gradient(120deg, #fef3c7, #fbbf24 45%, #f59e0b)' }}
               >
                 15 days free Premium
               </span>
