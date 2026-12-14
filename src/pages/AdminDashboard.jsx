@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, ChevronDown, ClipboardList, Download, Loader2, Megaphone, RefreshCw, Search, UsersRound, X } from 'lucide-react'
+import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, Download, Loader2, Megaphone, RefreshCw, Search, UsersRound, X } from 'lucide-react'
 import {
   createAdminAnnouncement, createAdminCampaign, getAdminApplications, getAdminCampaigns,
-  getAdminOverview, getAdminPartners, reviewPartnerApplication, updateAdminPartner,
+  getAdminOverview, getAdminPartners, reviewPartnerApplication, updateAdminCampaign, updateAdminPartner,
 } from '../services/partnerApi'
 
 const TABS = ['Applications', 'Partners', 'Campaigns', 'Announcements']
@@ -38,6 +38,8 @@ export default function AdminDashboard() {
   const [openId, setOpenId] = useState('')
   const [drafts, setDrafts] = useState({})
   const [campaign, setCampaign] = useState({ name: '', description: '', status: 'draft', requiresApproval: true })
+  const [campaignFilter, setCampaignFilter] = useState('all')
+  const [campaignQuery, setCampaignQuery] = useState('')
   const [announcement, setAnnouncement] = useState({ title: '', body: '' })
   const latest = useRef({})
 
@@ -60,7 +62,10 @@ export default function AdminDashboard() {
     }
   }, [])
 
-  useEffect(() => { load('Applications') }, [load])
+  useEffect(() => {
+    const timer = window.setTimeout(() => load('Applications'), 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   useEffect(() => {
     if (!toast || toast.failed) return undefined
@@ -129,6 +134,14 @@ export default function AdminDashboard() {
     }, 'Campaigns')
   }
 
+  const changeCampaignStatus = (item, status) => {
+    if (status === item.status) return
+    run(`campaign:${item.id}`, async () => {
+      await updateAdminCampaign(item.id, { status })
+      return `${item.name} marked ${label(status)}.`
+    }, 'Campaigns')
+  }
+
   const submitAnnouncement = (event) => {
     event.preventDefault()
     setConfirm({
@@ -145,6 +158,10 @@ export default function AdminDashboard() {
   const applications = records.Applications || []
   const partners = records.Partners || []
   const campaigns = records.Campaigns || []
+  const visibleCampaigns = campaigns.filter((item) => (
+    campaignFilter === 'all' || item.status === campaignFilter
+  ) && matches(campaignQuery, item.name, item.description, item.category))
+  const campaignStatuses = ['all', 'draft', 'scheduled', 'active', 'ended', 'cancelled']
   const source = tab === 'Applications' ? applications : partners
   const visibleApps = applications.filter((a) => (filter === 'all' || a.status === filter) && matches(query, a.full_name, a.email, a.organization_name, a.institution))
   const visiblePartners = partners.filter((p) => (filter === 'all' || p.status === filter) && matches(query, p.display_name, p.organization_name, p.partner_code))
@@ -291,11 +308,23 @@ export default function AdminDashboard() {
       ) : null}
 
       {!firstLoad && tab === 'Campaigns' ? (
-        <section className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <section className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[['All campaigns', campaigns.length], ['Active', campaigns.filter((item) => item.status === 'active').length], ['Scheduled', campaigns.filter((item) => item.status === 'scheduled').length], ['Participants', campaigns.reduce((total, item) => total + Number(item.participants || 0), 0)]].map(([title, value]) => <article key={title} className={`${card} p-3`}><p className="text-[10px] text-slate-500">{title}</p><strong className="mt-1 block text-xl tabular-nums text-slate-900">{value.toLocaleString()}</strong></article>)}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-52 flex-1"><Search size={15} className="absolute left-3 top-3.5 text-slate-400" /><input value={campaignQuery} onChange={(event) => setCampaignQuery(event.target.value)} aria-label="Search campaigns" placeholder="Search campaigns" className={`${field} pl-9`} /></label>
+            <div role="tablist" aria-label="Campaign status" className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
+              {campaignStatuses.map((status) => { const count = status === 'all' ? campaigns.length : campaigns.filter((item) => item.status === status).length; return <button key={status} type="button" role="tab" aria-selected={campaignFilter === status} onClick={() => setCampaignFilter(status)} className={`shrink-0 rounded-md px-3 py-2 text-[10px] font-bold capitalize ${campaignFilter === status ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{label(status)} <span className="ml-1 text-[9px] opacity-60">{count}</span></button> })}
+            </div>
+          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
           <form onSubmit={submitCampaign} className={`${card} space-y-3 p-4`}>
-            <h2 className="text-sm font-bold">Create campaign</h2>
+            <div><h2 className="text-sm font-bold">Create campaign</h2><p className="mt-1 text-[10px] text-slate-500">Publish a clear brief so partners know what to promote.</p></div>
             <input required aria-label="Campaign name" placeholder="Campaign name" value={campaign.name} onChange={(e) => setCampaign({ ...campaign, name: e.target.value })} className={field} />
+            <input aria-label="Campaign category" placeholder="Category (optional)" value={campaign.category || ''} onChange={(e) => setCampaign({ ...campaign, category: e.target.value })} className={field} />
             <textarea aria-label="Description" placeholder="Description" rows={3} value={campaign.description} onChange={(e) => setCampaign({ ...campaign, description: e.target.value })} className={field} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1"><label className="text-[10px] font-bold text-slate-600">Starts<input type="datetime-local" value={campaign.startsAt || ''} onChange={(e) => setCampaign({ ...campaign, startsAt: e.target.value })} className={field} /></label><label className="text-[10px] font-bold text-slate-600">Ends<input type="datetime-local" value={campaign.endsAt || ''} onChange={(e) => setCampaign({ ...campaign, endsAt: e.target.value })} className={field} /></label></div>
             <select aria-label="Campaign status" value={campaign.status} onChange={(e) => setCampaign({ ...campaign, status: e.target.value })} className={field}>
               <option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="active">Active</option>
             </select>
@@ -303,14 +332,15 @@ export default function AdminDashboard() {
             <button disabled={Boolean(busy) || !campaign.name.trim()} className={`${primary} w-full`}>{busy === 'campaign' ? <Loader2 size={14} className="animate-spin" /> : null}Save campaign</button>
           </form>
           <div className="space-y-2">
-            {campaigns.map((item) => (
-              <article key={item.id} className={`${card} flex items-center gap-3 p-4`}>
-                <Megaphone size={18} className="shrink-0 text-violet-600" />
-                <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.name}</strong><span className="text-xs text-slate-500">{item.participants} participants</span></div>
-                <Badge status={item.status} />
+            {visibleCampaigns.map((item) => (
+              <article key={item.id} className={`${card} p-4`}>
+                <div className="flex items-start gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-600"><Megaphone size={17} /></div><div className="min-w-0 flex-1"><strong className="block truncate text-sm text-slate-900">{item.name}</strong><span className="mt-1 block truncate text-xs capitalize text-slate-500">{item.category || 'General campaign'} · {Number(item.participants || 0).toLocaleString()} participants</span></div><Badge status={item.status} /></div>
+                <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600">{item.description || 'No campaign description provided.'}</p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><span className="flex items-center gap-1.5 text-[10px] text-slate-500"><CalendarDays size={13} />{item.starts_at ? new Date(item.starts_at).toLocaleDateString() : 'No start'} – {item.ends_at ? new Date(item.ends_at).toLocaleDateString() : 'No end'}</span><label className="sr-only" htmlFor={`campaign-status-${item.id}`}>Update {item.name} status</label><select id={`campaign-status-${item.id}`} value={item.status} disabled={Boolean(busy)} onChange={(event) => changeCampaignStatus(item, event.target.value)} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-bold capitalize text-slate-600 outline-none focus:border-violet-500"><option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="active">Active</option><option value="ended">Ended</option><option value="cancelled">Cancelled</option></select></div>
               </article>
             ))}
-            {!campaigns.length ? <Empty icon={Megaphone} text="Create your first campaign with the form." /> : null}
+            {!visibleCampaigns.length ? <Empty icon={Megaphone} text={campaigns.length ? 'No campaigns match this search or status.' : 'Create your first campaign with the form.'} /> : null}
+          </div>
           </div>
         </section>
       ) : null}
