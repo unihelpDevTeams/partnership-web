@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, Link2, LockKeyhole, Mail, UserRound, UsersRound } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import logo from '../assets/images/icon-square.png'
 import ImageUploadField from '../components/ImageUploadField'
+import { checkReferralCodeAvailability } from '../services/partnerApi'
 
 const draftKey = 'unihelp-partner-application-draft-v1'
 const categories = [
@@ -13,7 +14,7 @@ const categories = [
   ['business_partner', 'Business Partner'],
   ['technology_partner', 'Technology Partner'],
 ]
-const blankForm = { fullName: '', email: '', password: '', phone: '', organizationName: '', institution: '', position: '', category: '', website: '', instagram: '', linkedin: '', estimatedAudience: '', priorExperience: '', proposal: '', supportingDocumentsText: '' }
+const blankForm = { fullName: '', email: '', password: '', phone: '', organizationName: '', institution: '', position: '', category: '', website: '', instagram: '', linkedin: '', estimatedAudience: '', referralCode: '', priorExperience: '', proposal: '', supportingDocumentsText: '' }
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login')
@@ -23,6 +24,8 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [imageFiles, setImageFiles] = useState({ logo: null, banner: null })
+  const [referralCodeStatus, setReferralCodeStatus] = useState({ status: 'idle' })
+  const referralCheckSequence = useRef(0)
   const [form, setForm] = useState(() => {
     try { return { ...blankForm, ...JSON.parse(localStorage.getItem(draftKey) || '{}') } } catch { return blankForm }
   })
@@ -42,6 +45,46 @@ export default function AuthPage() {
   const update = (event) => {
     setError('')
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+  }
+
+  const updateReferralCode = (event) => {
+    referralCheckSequence.current += 1
+    setReferralCodeStatus({ status: 'idle' })
+    setError('')
+    setForm((current) => ({ ...current, referralCode: event.target.value.toUpperCase() }))
+  }
+
+  const checkReferralCode = async () => {
+    const referralCode = form.referralCode.trim().toUpperCase()
+    if (!referralCode) {
+      setReferralCodeStatus({ status: 'idle' })
+      return true
+    }
+    if (!/^[A-Z0-9_-]{4,32}$/.test(referralCode)) {
+      setReferralCodeStatus({ status: 'invalid' })
+      setError('Referral codes must be 4-32 letters, numbers, underscores or hyphens.')
+      return false
+    }
+
+    const sequence = ++referralCheckSequence.current
+    setReferralCodeStatus({ status: 'checking', value: referralCode })
+    try {
+      const result = await checkReferralCodeAvailability(referralCode)
+      if (sequence !== referralCheckSequence.current) return false
+      if (!result.available) {
+        setReferralCodeStatus({ status: 'unavailable', value: referralCode })
+        setError('That referral code is already in use or reserved. Choose another one.')
+        return false
+      }
+      setReferralCodeStatus({ status: 'available', value: referralCode })
+      setError('')
+      return true
+    } catch (caught) {
+      if (sequence !== referralCheckSequence.current) return false
+      setReferralCodeStatus({ status: 'error', value: referralCode })
+      setError(caught.message || 'Unable to verify referral code availability. Please try again.')
+      return false
+    }
   }
 
   const startApplication = (account = user) => {
@@ -80,7 +123,9 @@ export default function AuthPage() {
   const submit = async (event) => {
     event.preventDefault()
     if (mode === 'signup' && step < 3) {
-      if (validateStep()) setStep((current) => current + 1)
+      if (!validateStep()) return
+      if (step === 2 && !(await checkReferralCode())) return
+      setStep((current) => current + 1)
       return
     }
     if (mode === 'signup' && !validateStep()) return
@@ -106,6 +151,7 @@ export default function AuthPage() {
           website: form.website,
           socialLinks: { instagram: form.instagram, linkedin: form.linkedin },
           estimatedAudience: form.estimatedAudience,
+          requestedReferralCode: form.referralCode.trim().toUpperCase(),
           priorExperience: form.priorExperience,
           proposal: form.proposal,
           logoFile: imageFiles.logo,
@@ -175,11 +221,11 @@ export default function AuthPage() {
 
             {mode === 'signup' && step === 1 ? <div className="grid gap-3 sm:grid-cols-2"><Input icon={UserRound} label="Full name" name="fullName" value={form.fullName} onChange={update} required /><Input icon={Mail} label="UniHelp account email" name="email" type="email" value={form.email} onChange={update} required={!user} disabled={Boolean(user)} /><Input icon={Mail} label="Phone number" name="phone" value={form.phone} onChange={update} required /><Input icon={LockKeyhole} label={user ? 'Existing UniHelp account' : 'Create password'} name="password" type={showPassword ? 'text' : 'password'} value={user ? '••••••••' : form.password} onChange={update} required={!user} disabled={Boolean(user)} /><p className="text-[10px] leading-5 text-slate-400 sm:col-span-2">{user ? `This application will be attached to ${user.email || 'your signed-in UniHelp account'}. Your password is never collected again.` : 'Email verification is required before portal access.'}</p></div> : null}
 
-            {mode === 'signup' && step === 2 ? <div className="grid gap-4 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership category</span><select name="category" value={form.category} onChange={update} required className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-violet-400"><option value="">Choose a category</option>{categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><Input icon={Building2} label="Organization (if applicable)" name="organizationName" value={form.organizationName} onChange={update} /><Input icon={Building2} label="Institution" name="institution" value={form.institution} onChange={update} /><Input icon={UserRound} label="Department or position" name="position" value={form.position} onChange={update} /><Input icon={Link2} label="Website" name="website" type="url" value={form.website} onChange={update} /><Input icon={Link2} label="Instagram URL" name="instagram" type="url" value={form.instagram} onChange={update} /><Input icon={Link2} label="LinkedIn URL" name="linkedin" type="url" value={form.linkedin} onChange={update} /><Input icon={UsersRound} label="Estimated audience" name="estimatedAudience" type="number" min="0" value={form.estimatedAudience} onChange={update} /><div className="grid gap-4 border-t border-slate-100 pt-4 sm:col-span-2 sm:grid-cols-2"><ImageUploadField label="Organization logo" value={imageFiles.logo} onChange={(file) => setImageFiles((current) => ({ ...current, logo: file }))} /><ImageUploadField label="Partnership banner" aspect="banner" value={imageFiles.banner} onChange={(file) => setImageFiles((current) => ({ ...current, banner: file }))} /></div></div> : null}
+            {mode === 'signup' && step === 2 ? <div className="grid gap-4 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership category</span><select name="category" value={form.category} onChange={update} required className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-violet-400"><option value="">Choose a category</option>{categories.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><Input icon={Building2} label="Organization (if applicable)" name="organizationName" value={form.organizationName} onChange={update} /><Input icon={Building2} label="Institution" name="institution" value={form.institution} onChange={update} /><Input icon={UserRound} label="Department or position" name="position" value={form.position} onChange={update} /><Input icon={Link2} label="Website" name="website" type="url" value={form.website} onChange={update} /><Input icon={Link2} label="Instagram URL" name="instagram" type="url" value={form.instagram} onChange={update} /><Input icon={Link2} label="LinkedIn URL" name="linkedin" type="url" value={form.linkedin} onChange={update} /><Input icon={UsersRound} label="Estimated audience" name="estimatedAudience" type="number" min="0" value={form.estimatedAudience} onChange={update} /><label className="block sm:col-span-2"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Preferred referral code <span className="font-normal text-slate-400">Optional</span></span><input name="referralCode" value={form.referralCode} onChange={updateReferralCode} onBlur={() => { if (form.referralCode.trim()) void checkReferralCode() }} maxLength={32} autoCapitalize="characters" placeholder="e.g. CAMPUS2026" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs uppercase outline-none focus:border-violet-400" /><span aria-live="polite" className={`mt-1.5 block text-[10px] ${referralCodeStatus.status === 'available' ? 'text-emerald-700' : referralCodeStatus.status === 'unavailable' || referralCodeStatus.status === 'invalid' || referralCodeStatus.status === 'error' ? 'text-red-600' : 'text-slate-400'}`}>{referralCodeStatus.status === 'checking' ? 'Checking availability...' : referralCodeStatus.status === 'available' ? 'This code is available.' : referralCodeStatus.status === 'unavailable' ? 'Already in use or reserved. Try another code.' : referralCodeStatus.status === 'invalid' ? 'Use 4-32 letters, numbers, underscores or hyphens.' : referralCodeStatus.status === 'error' ? 'Could not verify this code. Try again.' : 'Use 4-32 letters, numbers, underscores or hyphens. UniHelp generates one if left blank.'}</span></label><div className="grid gap-4 border-t border-slate-100 pt-4 sm:col-span-2 sm:grid-cols-2"><ImageUploadField label="Organization logo" value={imageFiles.logo} onChange={(file) => setImageFiles((current) => ({ ...current, logo: file }))} /><ImageUploadField label="Partnership banner" aspect="banner" value={imageFiles.banner} onChange={(file) => setImageFiles((current) => ({ ...current, banner: file }))} /></div></div> : null}
 
             {mode === 'signup' && step === 3 ? <div className="space-y-3"><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Previous partnership experience</span><textarea name="priorExperience" value={form.priorExperience} onChange={update} rows={3} maxLength={4000} className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Partnership proposal</span><textarea name="proposal" value={form.proposal} onChange={update} rows={5} required maxLength={8000} className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label><label className="block"><span className="mb-1.5 block text-[10px] font-bold text-slate-600">Supporting document links (one HTTPS link per line)</span><textarea name="supportingDocumentsText" value={form.supportingDocumentsText} onChange={update} rows={2} placeholder="https://..." className="w-full rounded-lg border border-slate-200 p-3 text-xs outline-none focus:border-violet-400" /></label></div> : null}
 
-            {mode === 'signup' ? <div className="flex justify-between gap-2 pt-2">{step > 1 ? <button type="button" onClick={() => { setError(''); setStep((current) => current - 1) }} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600"><ArrowLeft size={15} />Back</button> : <span />}{step < 3 ? <button type="submit" className="flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white">Continue<ArrowRight size={15} /></button> : <button disabled={loading} type="submit" className="flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white disabled:opacity-50">{loading ? 'Submitting...' : 'Submit application'}<ArrowRight size={15} /></button>}</div> : <button disabled={loading || authLoading} type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-violet-600 text-sm font-bold text-white shadow-lg shadow-violet-100 disabled:opacity-60">{loading ? 'Please wait...' : 'Sign in'}<ArrowRight size={16} /></button>}
+            {mode === 'signup' ? <div className="flex justify-between gap-2 pt-2">{step > 1 ? <button type="button" onClick={() => { setError(''); setStep((current) => current - 1) }} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600"><ArrowLeft size={15} />Back</button> : <span />}{step < 3 ? <button disabled={loading || referralCodeStatus.status === 'checking'} type="submit" className="flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white disabled:opacity-50">{referralCodeStatus.status === 'checking' ? 'Checking...' : 'Continue'}<ArrowRight size={15} /></button> : <button disabled={loading} type="submit" className="flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white disabled:opacity-50">{loading ? 'Submitting...' : 'Submit application'}<ArrowRight size={15} /></button>}</div> : <button disabled={loading || authLoading} type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-violet-600 text-sm font-bold text-white shadow-lg shadow-violet-100 disabled:opacity-60">{loading ? 'Please wait...' : 'Sign in'}<ArrowRight size={16} /></button>}
           </form>
 
           <p className="mt-6 text-center text-xs text-slate-500">{mode === 'login' ? 'New to partnerships?' : 'Already approved?'} <button onClick={() => { if (mode === 'login') startApplication(); else { setMode('login'); setStep(1); setError(''); setNotice('') } }} className="font-bold text-violet-600">{mode === 'login' ? 'Apply now' : 'Sign in'}</button></p>

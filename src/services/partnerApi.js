@@ -54,6 +54,7 @@ export async function uploadPartnerImage(kind, file) {
 export const getPartnerAccess = () => partnerApi('/api/partners/access')
 export const getPartnerDashboard = () => partnerApi('/api/partners/dashboard')
 export const getPartnerAudience = () => partnerApi('/api/partners/audience')
+export const getPartnerPayments = () => partnerApi('/api/partners/payments')
 export const getPartnerReferral = () => partnerApi('/api/partners/referral')
 export const getPartnerAnalytics = ({ from, to } = {}) => {
   const params = new URLSearchParams()
@@ -70,6 +71,16 @@ export const markPartnerNotificationRead = (id) => partnerApi(`/api/partners/not
 export const getPartnerSupport = () => partnerApi('/api/partners/support')
 export const createPartnerSupport = (body) => partnerApi('/api/partners/support', { method: 'POST', body })
 export const getMyApplication = () => partnerApi('/api/partners/applications/mine')
+export async function checkReferralCodeAvailability(referralCode) {
+  const response = await fetch(`${API_URL}/api/partners/applications/check-referral-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ referralCode }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || 'Unable to verify referral code availability.')
+  return data
+}
 export const respondToInformationRequest = (response) => partnerApi('/api/partners/applications/mine/respond', { method: 'PATCH', body: { response } })
 export const updatePartnerMedia = (body) => partnerApi('/api/partners/profile/media', { method: 'PATCH', body })
 

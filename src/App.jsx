@@ -5,7 +5,6 @@ import Topbar from './components/Topbar'
 import Overview from './pages/Overview'
 import Campaigns from './pages/Campaigns'
 import Audience from './pages/Audience'
-import Marketplace from './pages/Marketplace'
 import Payments from './pages/Payments'
 import ReferralCenter from './pages/ReferralCenter'
 import Analytics from './pages/Analytics'
@@ -16,7 +15,6 @@ import Resources from './pages/Resources'
 import Support from './pages/Support'
 import AdminDashboard from './pages/AdminDashboard'
 import Reports from './pages/Reports'
-import SettingsPage from './pages/Settings'
 import AuthPage from './pages/Auth'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/useAuth'
@@ -75,14 +73,11 @@ export default function App() {
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/audience" element={<Audience />} />
-            <Route path="/materials" element={<Resources />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/achievements" element={<Achievements />} />
             <Route path="/resources" element={<Resources />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/support" element={<Support />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/payments" element={<Payments />} />
             <Route path="/admin" element={<AdminRoute />} />
           </Route>

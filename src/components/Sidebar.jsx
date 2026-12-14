@@ -1,4 +1,4 @@
-import { Award, Bell, ChartNoAxesCombined, ChevronRight, FileBarChart, Gift, Handshake, HelpCircle, LayoutDashboard, LogOut, Megaphone, PackageOpen, Settings, ShieldCheck, Store, UsersRound, WalletCards, X, QrCode } from 'lucide-react'
+import { Award, ChartNoAxesCombined, ChevronRight, FileBarChart, Gift, Handshake, HelpCircle, LayoutDashboard, LogOut, Megaphone, PackageOpen, ShieldCheck, UsersRound, WalletCards, X, QrCode } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import logo from '../assets/images/icon-square.png'
 import { useAuth } from '../context/useAuth'
@@ -6,20 +6,16 @@ import Avatar from './Avatar'
 
 const navItems = [
   { label: 'Overview', to: '/overview', icon: LayoutDashboard },
-  { label: 'My Partnership', to: '/partnership', icon: Handshake },
   { label: 'Referral Center', to: '/referrals', icon: QrCode },
+  { label: 'Resources', to: '/resources', icon: Gift },
   { label: 'Analytics', to: '/analytics', icon: ChartNoAxesCombined },
   { label: 'Campaigns', to: '/campaigns', icon: Megaphone, count: 3 },
-  { label: 'Audience', to: '/audience', icon: UsersRound },
-  { label: 'Promotional Materials', to: '/materials', icon: PackageOpen },
-  { label: 'Reports', to: '/reports', icon: FileBarChart },
-  { label: 'Achievements', to: '/achievements', icon: Award },
-  { label: 'Resources', to: '/resources', icon: Gift },
-  { label: 'Notifications', to: '/notifications', icon: Bell },
-  { label: 'Support', to: '/support', icon: HelpCircle },
-  { label: 'Marketplace', to: '/marketplace', icon: Store },
   { label: 'Payments', to: '/payments', icon: WalletCards },
-  { label: 'Settings', to: '/settings', icon: Settings },
+  { label: 'Audience', to: '/audience', icon: UsersRound },
+  { label: 'Achievements', to: '/achievements', icon: Award },
+  { label: 'Support', to: '/support', icon: HelpCircle },
+  { label: 'Reports', to: '/reports', icon: FileBarChart },
+  { label: 'My Partnership', to: '/partnership', icon: Handshake },
 ]
 
 export default function Sidebar({ open, onClose }) {
