@@ -71,7 +71,7 @@ export default function Topbar({ onMenu }) {
           <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500 ring-2 ring-white" />
         </button>
 
-        <div className="flex items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 py-1 pl-1.5 pr-1.5">
+        <div className=" hidden sm:flex items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/60 py-1 pl-1.5 pr-1.5">
           <button
             onClick={() => navigate('/settings')}
             title="Account settings"
