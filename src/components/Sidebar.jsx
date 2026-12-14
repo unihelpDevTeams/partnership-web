@@ -13,8 +13,8 @@ const navItems = [
   { label: 'Payments', to: '/payments', icon: WalletCards },
   { label: 'Audience', to: '/audience', icon: UsersRound },
   { label: 'Achievements', to: '/achievements', icon: Award },
-  { label: 'Support', to: '/support', icon: HelpCircle },
   { label: 'Reports', to: '/reports', icon: FileBarChart },
+  { label: 'Support', to: '/support', icon: HelpCircle },
   { label: 'My Partnership', to: '/partnership', icon: Handshake },
 ]
 

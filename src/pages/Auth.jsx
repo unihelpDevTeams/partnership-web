@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, Link2, LockKeyhole, Mail, UserRound, UsersRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Eye, EyeOff, Link2, LockKeyhole, LogOut, Mail, ShieldAlert, UserRound, UsersRound } from 'lucide-react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import logo from '../assets/images/icon-square.png'
@@ -29,7 +29,7 @@ export default function AuthPage() {
   const [form, setForm] = useState(() => {
     try { return { ...blankForm, ...JSON.parse(localStorage.getItem(draftKey) || '{}') } } catch { return blankForm }
   })
-  const { user, role, isPartner, loading: authLoading, signIn, signUp, applyForPartnership, resetPassword } = useAuth()
+  const { user, role, partnerProfile, isPartner, loading: authLoading, signIn, signUp, applyForPartnership, resetPassword, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -38,6 +38,28 @@ export default function AuthPage() {
       try { localStorage.setItem(draftKey, JSON.stringify(form)) } catch (caught) { console.warn('Unable to persist the application draft:', caught) }
     }
   }, [form, mode])
+
+  if (!authLoading && role === 'suspended_partner') {
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 px-5 py-10">
+        <section className="w-full max-w-lg rounded-xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
+            <div className="flex items-start gap-3">
+              <ShieldAlert size={22} className="mt-0.5 shrink-0 text-red-700" />
+              <div>
+                <h1 className="text-base font-bold">Your partnership has been suspended</h1>
+                <p className="mt-2 text-sm leading-6">Access to the partner portal is paused. Contact UniHelp support if you believe this is a mistake.</p>
+                {partnerProfile?.organization_name ? <p className="mt-2 text-xs font-semibold">{partnerProfile.organization_name}</p> : null}
+              </div>
+            </div>
+          </div>
+          <button onClick={logout} className="mt-5 flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:bg-slate-50">
+            <LogOut size={15} />Sign out
+          </button>
+        </section>
+      </main>
+    )
+  }
 
   if (!authLoading && isPartner) return <Navigate to={location.state?.from || '/overview'} replace />
   if (!authLoading && role === 'applicant') return <Navigate to="/application-status" replace />

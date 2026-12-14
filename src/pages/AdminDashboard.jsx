@@ -1,149 +1,360 @@
-import { useEffect, useState } from 'react'
-import { ClipboardList, Image, Megaphone, UsersRound } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertCircle, CheckCircle2, ChevronDown, ClipboardList, Download, Loader2, Megaphone, RefreshCw, Search, UsersRound, X } from 'lucide-react'
 import {
-  createAdminAnnouncement,
-  createAdminCampaign,
-  getAdminApplications,
-  getAdminCampaigns,
-  getAdminOverview,
-  getAdminPartners,
-  reviewPartnerApplication,
-  updateAdminPartner,
+  createAdminAnnouncement, createAdminCampaign, getAdminApplications, getAdminCampaigns,
+  getAdminOverview, getAdminPartners, reviewPartnerApplication, updateAdminPartner,
 } from '../services/partnerApi'
 
-const tabs = ['Applications', 'Partners', 'Campaigns', 'Announcements']
+const TABS = ['Applications', 'Partners', 'Campaigns', 'Announcements']
+const FETCHERS = {
+  Applications: [getAdminApplications, 'applications'],
+  Partners: [getAdminPartners, 'partners'],
+  Campaigns: [getAdminCampaigns, 'campaigns'],
+}
+const TONES = {
+  approved: 'bg-emerald-50 text-emerald-700', active: 'bg-emerald-50 text-emerald-700',
+  rejected: 'bg-red-50 text-red-700', suspended: 'bg-red-50 text-red-700',
+  additional_information_required: 'bg-orange-50 text-orange-800',
+}
+const field = 'mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-base font-normal text-slate-800 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 sm:text-sm'
+const btn = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40'
+const primary = `${btn} bg-violet-600 text-white hover:bg-violet-700`
+const ghost = `${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`
+const card = 'rounded-xl border border-slate-200 bg-white'
+const label = (value) => (value || 'unknown').replaceAll('_', ' ')
+const matches = (query, ...values) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState('Applications')
-  const [summary, setSummary] = useState(null)
-  const [applications, setApplications] = useState([])
-  const [partners, setPartners] = useState([])
-  const [campaigns, setCampaigns] = useState([])
+  const [summary, setSummary] = useState({})
+  const [records, setRecords] = useState({})
+  const [loading, setLoading] = useState({})
+  const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState('')
-  const [loadingTab, setLoadingTab] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [reviewNotes, setReviewNotes] = useState({})
-  const [approvalDetails, setApprovalDetails] = useState({})
-  const [campaignForm, setCampaignForm] = useState({ name: '', description: '', status: 'draft', requiresApproval: true })
-  const [announcementForm, setAnnouncementForm] = useState({ title: '', body: '' })
+  const [toast, setToast] = useState(null)
+  const [confirm, setConfirm] = useState(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all')
+  const [openId, setOpenId] = useState('')
+  const [drafts, setDrafts] = useState({})
+  const [campaign, setCampaign] = useState({ name: '', description: '', status: 'draft', requiresApproval: true })
+  const [announcement, setAnnouncement] = useState({ title: '', body: '' })
+  const latest = useRef({})
 
-  const loadTab = async (target = tab) => {
-    setError('')
-    const overview = await getAdminOverview()
-    setSummary(overview.data)
-    if (target === 'Applications') setApplications((await getAdminApplications()).applications || [])
-    if (target === 'Partners') setPartners((await getAdminPartners()).partners || [])
-    if (target === 'Campaigns') setCampaigns((await getAdminCampaigns()).campaigns || [])
-  }
-
-  useEffect(() => {
-    let active = true
-    Promise.all([getAdminOverview(), getAdminApplications()]).then(([overview, appData]) => {
-      if (!active) return
-      setSummary(overview.data)
-      setApplications(appData.applications || [])
-    }).catch((caught) => { if (active) setError(caught.message || 'Admin access or API unavailable.') }).finally(() => { if (active) setLoadingTab(false) })
-    return () => { active = false }
+  // Each tab keeps its own data, so a slow response cannot overwrite another tab.
+  const load = useCallback(async (target) => {
+    const request = (latest.current[target] || 0) + 1
+    latest.current[target] = request
+    setLoadError('')
+    setLoading((s) => ({ ...s, [target]: true }))
+    try {
+      const [fetcher, key] = FETCHERS[target] || []
+      const [overview, data] = await Promise.all([getAdminOverview(), fetcher?.()])
+      if (latest.current[target] !== request) return
+      setSummary(overview.data || {})
+      if (key) setRecords((s) => ({ ...s, [target]: data[key] || [] }))
+    } catch (caught) {
+      setLoadError(caught.message || 'Unable to load admin records.')
+    } finally {
+      if (latest.current[target] === request) setLoading((s) => ({ ...s, [target]: false }))
+    }
   }, [])
 
-  const changeTab = async (next) => {
+  useEffect(() => { load('Applications') }, [load])
+
+  useEffect(() => {
+    if (!toast || toast.failed) return undefined
+    const timer = setTimeout(() => setToast(null), 5000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const changeTab = (next) => {
     setTab(next)
-    setError('')
-    setNotice('')
-    setLoadingTab(true)
-    try {
-      if (next === 'Applications') setApplications((await getAdminApplications()).applications || [])
-      if (next === 'Partners') setPartners((await getAdminPartners()).partners || [])
-      if (next === 'Campaigns') setCampaigns((await getAdminCampaigns()).campaigns || [])
-    } catch (caught) { setError(caught.message || 'Unable to load admin records.') } finally { setLoadingTab(false) }
+    setQuery('')
+    setFilter('all')
+    load(next)
   }
 
-  const review = async (application, status) => {
-    setBusy(application.id)
-    setError('')
-    setNotice('')
+  const run = async (key, action, reload) => {
+    setBusy(key)
+    setToast(null)
     try {
-      const details = approvalDetails[application.id] || {}
-      const result = await reviewPartnerApplication(application.id, {
+      setToast({ text: await action() })
+      await load(reload)
+    } catch (caught) {
+      setToast({ text: caught.message || 'That did not save. Try again.', failed: true })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const setDraft = (id, key, value) => setDrafts((s) => ({ ...s, [id]: { ...s[id], [key]: value } }))
+
+  const review = (app, status) => {
+    const draft = drafts[app.id] || {}
+    const submit = () => run(`${app.id}:${status}`, async () => {
+      const result = await reviewPartnerApplication(app.id, {
         status,
-        reviewNotes: reviewNotes[application.id] || '',
-        ...(status === 'approved' ? { referralCode: details.referralCode || '', managerUid: details.managerUid || '' } : {}),
+        reviewNotes: draft.note ?? app.review_notes ?? '',
+        ...(status === 'approved' ? { referralCode: draft.code ?? app.requested_referral_code ?? '', managerUid: (draft.uid || '').trim() } : {}),
       })
-      setNotice(status === 'approved'
-        ? `${application.full_name} approved with referral code ${result.partner?.referralCode || result.partner?.partnerCode}.`
-        : status === 'additional_information_required'
-          ? `Information request sent to ${application.full_name}.`
-          : `Application marked ${status.replaceAll('_', ' ')}.`)
-      await loadTab('Applications')
-    } catch (caught) { setError(caught.message || 'Unable to review application.') } finally { setBusy('') }
+      return status === 'approved'
+        ? `${app.full_name} approved with code ${result.partner?.referralCode || result.partner?.partnerCode}.`
+        : `${app.full_name} marked ${label(status)}.`
+    }, 'Applications')
+    if (status === 'approved' || status === 'rejected') {
+      setConfirm({ title: `${status === 'approved' ? 'Approve' : 'Reject'} ${app.full_name}?`, body: 'Check the referral code and reviewer note first. The applicant can see the note.', action: submit })
+    } else submit()
   }
 
-  const togglePartner = async (partner) => {
+  const togglePartner = (partner) => {
     const status = partner.status === 'active' ? 'suspended' : 'active'
-    setBusy(partner.id)
-    try {
-      await updateAdminPartner(partner.id, { status })
-      await loadTab('Partners')
-    } catch (caught) { setError(caught.message || 'Unable to update partner.') } finally { setBusy('') }
+    const verb = status === 'active' ? 'Reactivate' : 'Suspend'
+    setConfirm({
+      title: `${verb} ${partner.display_name}?`,
+      body: `Their account will be marked ${status}.`,
+      action: () => run(partner.id, async () => {
+        await updateAdminPartner(partner.id, { status })
+        return `${partner.display_name} is now ${status}.`
+      }, 'Partners'),
+    })
   }
 
-  const submitCampaign = async (event) => {
+  const submitCampaign = (event) => {
     event.preventDefault()
-    setBusy('campaign')
-    try {
-      await createAdminCampaign(campaignForm)
-      setCampaignForm({ name: '', description: '', status: 'draft', requiresApproval: true })
-      setNotice('Campaign saved.')
-      await loadTab('Campaigns')
-    } catch (caught) { setError(caught.message || 'Unable to save campaign.') } finally { setBusy('') }
+    run('campaign', async () => {
+      await createAdminCampaign({ ...campaign, name: campaign.name.trim() })
+      setCampaign({ name: '', description: '', status: 'draft', requiresApproval: true })
+      return 'Campaign saved.'
+    }, 'Campaigns')
   }
 
-  const submitAnnouncement = async (event) => {
+  const submitAnnouncement = (event) => {
     event.preventDefault()
-    setBusy('announcement')
-    try {
-      const result = await createAdminAnnouncement(announcementForm)
-      setNotice(`Announcement delivered to ${result.recipients} active partners.`)
-      setAnnouncementForm({ title: '', body: '' })
-    } catch (caught) { setError(caught.message || 'Unable to publish announcement.') } finally { setBusy('') }
+    setConfirm({
+      title: 'Send to all active partners?',
+      body: `“${announcement.title}” cannot be unsent from this page.`,
+      action: () => run('announcement', async () => {
+        const result = await createAdminAnnouncement(announcement)
+        setAnnouncement({ title: '', body: '' })
+        return `Announcement delivered to ${result.recipients} active partners.`
+      }, 'Announcements'),
+    })
   }
 
-  const metrics = summary || {}
+  const applications = records.Applications || []
+  const partners = records.Partners || []
+  const campaigns = records.Campaigns || []
+  const source = tab === 'Applications' ? applications : partners
+  const visibleApps = applications.filter((a) => (filter === 'all' || a.status === filter) && matches(query, a.full_name, a.email, a.organization_name, a.institution))
+  const visiblePartners = partners.filter((p) => (filter === 'all' || p.status === filter) && matches(query, p.display_name, p.organization_name, p.partner_code))
+  const statuses = [...new Set(source.map((item) => item.status))]
+  const firstLoad = loading[tab] && !records[tab]
+
+  const exportPartners = () => {
+    // Prefix formula characters so spreadsheets treat names as text.
+    const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`
+    const rows = [['Name', 'Organization', 'Category', 'Code', 'Registrations', 'Status'], ...visiblePartners.map((p) => [p.display_name, p.organization_name, p.category, p.partner_code, p.registrations, p.status])]
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }))
+    link.download = 'unihelp-partners.csv'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    setToast({ text: `Exported ${visiblePartners.length} partners.` })
+  }
 
   return (
-    <>
-      <div><p className="mb-1.5 text-[10px] text-slate-400">Restricted workspace</p><h1 className="text-2xl font-bold text-slate-900">Partnership Administration</h1></div>
-      {error ? <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div> : null}
-      {notice ? <div role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">{notice}</div> : null}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Applications', metrics.applications], ['Pending review', metrics.pending_applications], ['Active partners', metrics.active_partners], ['Attributed registrations', metrics.attributed_registrations]].map(([label, value]) => <article key={label} className="rounded-lg border border-slate-200 bg-white p-4"><p className="text-[10px] text-slate-400">{label}</p><strong className="mt-2 block text-2xl text-slate-900">{value == null ? '...' : Number(value).toLocaleString()}</strong></article>)}</section>
-      <div role="tablist" aria-label="Admin sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">{tabs.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => changeTab(item)} className={`shrink-0 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${tab === item ? 'border-violet-600 text-violet-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{item}</button>)}</div>
+    <div className="space-y-5">
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Partnership admin</h1>
+          <p className="text-sm text-slate-500">Review applications and manage partners.</p>
+        </div>
+        <button type="button" onClick={() => load(tab)} disabled={loading[tab]} className={ghost}>
+          <RefreshCw size={14} className={loading[tab] ? 'animate-spin' : ''} /> Refresh
+        </button>
+      </header>
 
-      {tab === 'Applications' ? <section className="mt-4 space-y-3" aria-live="polite">{loadingTab ? <div role="status" className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500">Loading applications...</div> : applications.length ? applications.map((application) => {
-        const details = approvalDetails[application.id] || {}
-        return <article key={application.id} className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase text-violet-600">{application.category.replaceAll('_', ' ')}</p><h2 className="mt-1 text-base font-bold text-slate-900">{application.full_name}</h2><p className="mt-1 text-xs text-slate-500">{application.email} · {application.organization_name || application.institution || 'Individual'} · {application.phone}</p><p className="mt-1 text-[10px] text-slate-400">Received {new Date(application.created_at).toLocaleDateString()}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${application.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : application.status === 'rejected' ? 'bg-red-50 text-red-700' : application.status === 'additional_information_required' ? 'bg-orange-50 text-orange-800' : 'bg-amber-50 text-amber-700'}`}>{application.status.replaceAll('_', ' ')}</span></div>
-          {application.logo_url || application.banner_url ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{application.logo_url ? <a href={application.logo_url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 p-2"><img src={application.logo_url} alt={`${application.full_name} logo`} className="h-14 w-14 rounded-md object-cover" /><span className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-600"><Image size={13} />Organization logo</span></a> : null}{application.banner_url ? <a href={application.banner_url} target="_blank" rel="noreferrer" className="relative aspect-[16/5] overflow-hidden rounded-lg border border-slate-200"><img src={application.banner_url} alt={`${application.full_name} banner`} className="h-full w-full object-cover" /></a> : null}</div> : null}
-          <div className="mt-4 rounded-lg bg-slate-50 p-3"><p className="mb-1 text-[10px] font-bold uppercase text-slate-400">Proposal</p><p className="whitespace-pre-wrap text-xs leading-5 text-slate-700">{application.proposal}</p></div>
-          {application.applicant_response ? <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900"><strong>Applicant response</strong><p className="mt-1 whitespace-pre-wrap leading-5">{application.applicant_response}</p></div> : null}
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-[10px] font-bold text-slate-600">Referral code {application.requested_referral_code ? <span className="font-normal text-emerald-700">Applicant requested {application.requested_referral_code}</span> : null}<input value={details.referralCode ?? application.requested_referral_code ?? ''} onChange={(event) => setApprovalDetails((current) => ({ ...current, [application.id]: { ...current[application.id], referralCode: event.target.value.toUpperCase() } }))} placeholder={application.requested_referral_code ? 'Applicant request; edit to override' : 'Leave blank to generate'} maxLength={32} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-normal uppercase" /></label>
-            <label className="text-[10px] font-bold text-slate-600">Partner manager Firebase UID <input value={details.managerUid || ''} onChange={(event) => setApprovalDetails((current) => ({ ...current, [application.id]: { ...current[application.id], managerUid: event.target.value } }))} placeholder="Defaults to your account" maxLength={128} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 px-3 text-xs font-normal" /></label>
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[['Applications', summary.applications], ['Pending review', summary.pending_applications], ['Active partners', summary.active_partners], ['Referred sign-ups', summary.attributed_registrations]].map(([name, value]) => (
+          <article key={name} className={`${card} p-4`}>
+            <p className="text-xs text-slate-500">{name}</p>
+            <strong className="mt-1 block text-2xl tabular-nums text-slate-900">{value == null ? '–' : Number(value).toLocaleString()}</strong>
+          </article>
+        ))}
+      </section>
+
+      <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+        {TABS.map((item) => (
+          <button key={item} type="button" aria-current={tab === item ? 'page' : undefined} onClick={() => changeTab(item)} className={`flex-1 shrink-0 rounded-lg px-4 py-2 text-xs font-bold ${tab === item ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500'}`}>{item}</button>
+        ))}
+      </nav>
+
+      {loadError ? (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          {loadError}<button type="button" onClick={() => load(tab)} className={ghost}>Try again</button>
+        </div>
+      ) : null}
+
+      {tab === 'Applications' || tab === 'Partners' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-52 flex-1">
+            <Search size={15} className="absolute left-3 top-4 text-slate-400" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" placeholder={tab === 'Partners' ? 'Search name or code' : 'Search name, email or school'} className={`${field} pl-9`} />
+          </label>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by status" className={`${field} w-auto capitalize`}>
+            <option value="all">All statuses ({source.length})</option>
+            {statuses.map((s) => <option key={s} value={s}>{label(s)} ({source.filter((i) => i.status === s).length})</option>)}
+          </select>
+          {tab === 'Partners' ? <button type="button" onClick={exportPartners} disabled={!visiblePartners.length} className={ghost}><Download size={14} /> Export CSV</button> : null}
+        </div>
+      ) : null}
+
+      {firstLoad ? <div role="status" aria-label="Loading" className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-slate-100" />)}</div> : null}
+
+      {!firstLoad && tab === 'Applications' ? (
+        <section className="space-y-3">
+          {visibleApps.map((app) => {
+            const draft = drafts[app.id] || {}
+            const open = openId === app.id
+            const note = draft.note ?? app.review_notes ?? ''
+            return (
+              <article key={app.id} className={card}>
+                <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? '' : app.id)} className="flex w-full items-center gap-3 p-4 text-left">
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm text-slate-900">{app.full_name}</strong>
+                    <span className="block truncate text-xs capitalize text-slate-500">{label(app.category)}, received {new Date(app.created_at).toLocaleDateString()}</span>
+                  </span>
+                  <Badge status={app.status} />
+                  <ChevronDown size={16} className={`shrink-0 text-slate-400 ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open ? (
+                  <div className="space-y-4 border-t border-slate-100 p-4">
+                    <p className="break-words text-xs text-slate-600">
+                      <a href={`mailto:${app.email}`} className="text-violet-700 underline">{app.email}</a>, {app.phone}, {app.organization_name || app.institution || 'Individual'}
+                    </p>
+                    {app.logo_url || app.banner_url ? (
+                      <div className="flex flex-wrap gap-3">
+                        {app.logo_url ? <a href={app.logo_url} target="_blank" rel="noreferrer"><img src={app.logo_url} alt="Applicant logo" className="h-16 w-16 rounded-lg border object-contain" /></a> : null}
+                        {app.banner_url ? <a href={app.banner_url} target="_blank" rel="noreferrer"><img src={app.banner_url} alt="Applicant banner" className="h-16 max-w-full rounded-lg border object-cover" /></a> : null}
+                      </div>
+                    ) : null}
+                    <p className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{app.proposal}</p>
+                    {app.applicant_response ? <p className="whitespace-pre-wrap rounded-lg bg-blue-50 p-3 text-sm text-blue-900"><strong className="block">Applicant response</strong>{app.applicant_response}</p> : null}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="text-xs font-bold text-slate-600">Referral code
+                        <input value={draft.code ?? app.requested_referral_code ?? ''} onChange={(e) => setDraft(app.id, 'code', e.target.value.toUpperCase().replace(/\s/g, ''))} maxLength={32} placeholder="Leave blank to generate" className={field} />
+                      </label>
+                      <label className="text-xs font-bold text-slate-600">Manager Firebase UID
+                        <input value={draft.uid || ''} onChange={(e) => setDraft(app.id, 'uid', e.target.value)} maxLength={128} placeholder="Defaults to your account" className={field} />
+                      </label>
+                    </div>
+                    <label className="block text-xs font-bold text-slate-600">Note to applicant
+                      <textarea value={note} onChange={(e) => setDraft(app.id, 'note', e.target.value)} rows={3} maxLength={4000} placeholder="Required when requesting information" className={field} />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {[['approved', 'Approve', primary], ['under_review', 'Mark under review', ghost], ['additional_information_required', 'Request information', ghost], ['rejected', 'Reject', `${btn} bg-red-50 text-red-700`]].map(([status, text, style]) => (
+                        <button key={status} type="button" onClick={() => review(app, status)} disabled={Boolean(busy) || app.status === 'approved' || (status === 'additional_information_required' && !note.trim())} className={style}>
+                          {busy === `${app.id}:${status}` ? <Loader2 size={14} className="animate-spin" /> : null}{text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </article>
+            )
+          })}
+          {!visibleApps.length ? <Empty icon={ClipboardList} text={applications.length ? 'Nothing matches. Clear the search or filter.' : 'New applications will appear here.'} /> : null}
+        </section>
+      ) : null}
+
+      {!firstLoad && tab === 'Partners' ? (
+        <section className="grid gap-3 md:grid-cols-2">
+          {visiblePartners.map((partner) => (
+            <article key={partner.id} className={`${card} min-w-0 p-4`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <strong className="block truncate text-sm text-slate-900">{partner.display_name}</strong>
+                  <span className="block truncate text-xs capitalize text-slate-500">{partner.organization_name || 'Individual'}, {label(partner.category)}</span>
+                </div>
+                <Badge status={partner.status} />
+              </div>
+              <p className="mt-3 text-xs text-slate-600">Code <code className="font-bold">{partner.partner_code}</code>, {Number(partner.registrations || 0).toLocaleString()} registrations</p>
+              <p className="mt-1 truncate text-xs text-slate-400">Manager: {partner.manager_uid || 'Unassigned'}</p>
+              <button type="button" onClick={() => togglePartner(partner)} disabled={Boolean(busy)} className={`${ghost} mt-3`}>
+                {busy === partner.id ? <Loader2 size={14} className="animate-spin" /> : null}{partner.status === 'active' ? 'Suspend' : 'Reactivate'}
+              </button>
+            </article>
+          ))}
+          {!visiblePartners.length ? <div className="md:col-span-2"><Empty icon={UsersRound} text={partners.length ? 'Nothing matches. Clear the search or filter.' : 'Approved partners will appear here.'} /></div> : null}
+        </section>
+      ) : null}
+
+      {!firstLoad && tab === 'Campaigns' ? (
+        <section className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <form onSubmit={submitCampaign} className={`${card} space-y-3 p-4`}>
+            <h2 className="text-sm font-bold">Create campaign</h2>
+            <input required aria-label="Campaign name" placeholder="Campaign name" value={campaign.name} onChange={(e) => setCampaign({ ...campaign, name: e.target.value })} className={field} />
+            <textarea aria-label="Description" placeholder="Description" rows={3} value={campaign.description} onChange={(e) => setCampaign({ ...campaign, description: e.target.value })} className={field} />
+            <select aria-label="Campaign status" value={campaign.status} onChange={(e) => setCampaign({ ...campaign, status: e.target.value })} className={field}>
+              <option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="active">Active</option>
+            </select>
+            <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={campaign.requiresApproval} onChange={(e) => setCampaign({ ...campaign, requiresApproval: e.target.checked })} />Require approval to join</label>
+            <button disabled={Boolean(busy) || !campaign.name.trim()} className={`${primary} w-full`}>{busy === 'campaign' ? <Loader2 size={14} className="animate-spin" /> : null}Save campaign</button>
+          </form>
+          <div className="space-y-2">
+            {campaigns.map((item) => (
+              <article key={item.id} className={`${card} flex items-center gap-3 p-4`}>
+                <Megaphone size={18} className="shrink-0 text-violet-600" />
+                <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.name}</strong><span className="text-xs text-slate-500">{item.participants} participants</span></div>
+                <Badge status={item.status} />
+              </article>
+            ))}
+            {!campaigns.length ? <Empty icon={Megaphone} text="Create your first campaign with the form." /> : null}
           </div>
-          <label className="mt-4 block text-[10px] font-bold text-slate-700">Reviewer note <span className="font-normal text-slate-400">Shown to the applicant</span><textarea value={reviewNotes[application.id] ?? application.review_notes ?? ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [application.id]: event.target.value }))} rows={3} maxLength={4000} placeholder="Add context for your decision, or specify the information required." className="mt-1 block w-full rounded-lg border border-slate-200 p-3 text-xs font-normal outline-none focus:border-violet-400" /></label>
-          <div className="mt-3 flex flex-wrap gap-2">{[['under_review', 'Mark under review'], ['additional_information_required', 'Request information'], ['approved', 'Approve'], ['rejected', 'Reject']].map(([status, label]) => <button key={status} disabled={busy === application.id || (status === 'additional_information_required' && !(reviewNotes[application.id] ?? application.review_notes ?? '').trim())} onClick={() => review(application, status)} className={`h-9 rounded-lg px-3 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${status === 'approved' ? 'bg-emerald-600 text-white hover:bg-emerald-700' : status === 'rejected' ? 'bg-red-50 text-red-700 hover:bg-red-100' : status === 'additional_information_required' ? 'bg-orange-600 text-white hover:bg-orange-700' : 'border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>{busy === application.id ? 'Saving...' : label}</button>)}</div>
-        </article>
-      }) : <EmptyState icon={ClipboardList} text="No partnership applications." />}</section> : null}
+        </section>
+      ) : null}
 
-      {tab === 'Partners' ? <section className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white"><div className="min-w-[700px]"><div className="grid h-10 grid-cols-[1.4fr_1.3fr_1fr_.7fr_.7fr] items-center px-4 text-[9px] font-bold text-slate-400"><span>Partner</span><span>Category</span><span>Referral code</span><span>Registrations</span><span>Status</span></div>{partners.map((partner) => <div key={partner.id} className="grid min-h-14 grid-cols-[1.4fr_1.3fr_1fr_.7fr_.7fr] items-center border-t border-slate-100 px-4 text-[10px]"><div className="min-w-0"><strong className="block truncate text-slate-800">{partner.display_name}</strong><span className="block truncate text-slate-400">{partner.organization_name || 'Individual'}</span><span className="block truncate text-[9px] text-slate-400">Manager: {partner.manager_uid || 'Unassigned'}</span></div><span className="capitalize text-slate-500">{partner.category.replaceAll('_',' ')}</span><code>{partner.partner_code}</code><span>{Number(partner.registrations).toLocaleString()}</span><button disabled={busy === partner.id} onClick={() => togglePartner(partner)} className={`w-fit rounded-md px-2 py-1 text-[9px] font-bold ${partner.status === 'active' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{partner.status === 'active' ? 'Suspend' : 'Reactivate'}</button></div>)}</div>{!partners.length ? <EmptyState icon={UsersRound} text="No partners found." /> : null}</section> : null}
+      {tab === 'Announcements' ? (
+        <form onSubmit={submitAnnouncement} className={`${card} max-w-2xl space-y-3 p-4`}>
+          <h2 className="text-sm font-bold">Send to all active partners</h2>
+          <input required aria-label="Title" placeholder="Announcement title" value={announcement.title} onChange={(e) => setAnnouncement({ ...announcement, title: e.target.value })} className={field} />
+          <textarea required aria-label="Message" placeholder="Write your announcement" rows={6} value={announcement.body} onChange={(e) => setAnnouncement({ ...announcement, body: e.target.value })} className={field} />
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-400">{announcement.body.length} characters</span>
+            <button disabled={Boolean(busy) || !announcement.title.trim() || !announcement.body.trim()} className={primary}>{busy === 'announcement' ? <Loader2 size={14} className="animate-spin" /> : null}Send announcement</button>
+          </div>
+        </form>
+      ) : null}
 
-      {tab === 'Campaigns' ? <section className="mt-4 grid gap-3 lg:grid-cols-[320px_1fr]"><form onSubmit={submitCampaign} className="h-fit rounded-lg border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Create campaign</h2><input required value={campaignForm.name} onChange={(event) => setCampaignForm((current) => ({ ...current, name: event.target.value }))} placeholder="Campaign name" className="mb-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs" /><textarea value={campaignForm.description} onChange={(event) => setCampaignForm((current) => ({ ...current, description: event.target.value }))} placeholder="Description" rows={3} className="mb-2 w-full rounded-lg border border-slate-200 p-3 text-xs" /><select value={campaignForm.status} onChange={(event) => setCampaignForm((current) => ({ ...current, status: event.target.value }))} className="mb-2 h-9 w-full rounded-lg border border-slate-200 px-2 text-xs"><option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="active">Active</option></select><label className="flex items-center gap-2 text-[10px] text-slate-600"><input type="checkbox" checked={campaignForm.requiresApproval} onChange={(event) => setCampaignForm((current) => ({ ...current, requiresApproval: event.target.checked }))} />Require approval to join</label><button disabled={busy === 'campaign'} className="mt-4 h-9 w-full rounded-lg bg-violet-600 text-xs font-bold text-white disabled:opacity-50">Save campaign</button></form><div className="space-y-2">{campaigns.map((campaign) => <article key={campaign.id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4"><Megaphone size={18} className="text-violet-600" /><div className="min-w-0 flex-1"><strong className="block text-xs text-slate-800">{campaign.name}</strong><span className="text-[10px] capitalize text-slate-400">{campaign.status} · {campaign.participants} participants</span></div></article>)}{!campaigns.length ? <EmptyState icon={Megaphone} text="No campaigns created." /> : null}</div></section> : null}
+      {confirm ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" onKeyDown={(e) => e.key === 'Escape' && setConfirm(null)}>
+          <div role="alertdialog" aria-modal="true" aria-label={confirm.title} className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="break-words text-base font-bold text-slate-900">{confirm.title}</h2>
+            <p className="mt-2 break-words text-sm text-slate-600">{confirm.body}</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" autoFocus onClick={() => setConfirm(null)} className={ghost}>Cancel</button>
+              <button type="button" onClick={() => { confirm.action(); setConfirm(null) }} className={primary}>Confirm</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
-      {tab === 'Announcements' ? <form onSubmit={submitAnnouncement} className="mt-4 max-w-2xl rounded-lg border border-slate-200 bg-white p-4"><h2 className="mb-3 text-sm font-bold">Send to all active partners</h2><input required value={announcementForm.title} onChange={(event) => setAnnouncementForm((current) => ({ ...current, title: event.target.value }))} placeholder="Announcement title" className="mb-3 h-10 w-full rounded-lg border border-slate-200 px-3 text-xs" /><textarea required rows={5} value={announcementForm.body} onChange={(event) => setAnnouncementForm((current) => ({ ...current, body: event.target.value }))} placeholder="Write your announcement" className="w-full rounded-lg border border-slate-200 p-3 text-xs" /><button disabled={busy === 'announcement'} className="mt-3 h-9 rounded-lg bg-violet-600 px-4 text-xs font-bold text-white disabled:opacity-50">Publish announcement</button></form> : null}
-    </>
+      {toast ? (
+        <div role={toast.failed ? 'alert' : 'status'} className={`fixed bottom-4 left-4 right-4 z-50 flex items-center gap-2 rounded-xl p-4 text-sm font-semibold text-white shadow-lg sm:left-auto sm:max-w-sm ${toast.failed ? 'bg-red-600' : 'bg-slate-900'}`}>
+          {toast.failed ? <AlertCircle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0 text-emerald-400" />}
+          <span className="flex-1">{toast.text}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setToast(null)}><X size={16} /></button>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
-function EmptyState({ icon: Icon, text }) {
-  return <div className="grid min-h-36 place-items-center rounded-lg border border-dashed border-slate-200 bg-white text-center"><div><Icon size={20} className="mx-auto text-slate-300" /><p className="mt-2 text-xs text-slate-400">{text}</p></div></div>
+function Badge({ status }) {
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold capitalize ${TONES[status] || 'bg-amber-50 text-amber-700'}`}>{label(status)}</span>
+}
+
+function Empty({ icon: Icon, text }) {
+  return <div className="grid min-h-36 place-items-center rounded-xl border border-dashed border-slate-200 p-4 text-center"><div><Icon size={22} className="mx-auto text-slate-300" /><p className="mt-2 text-sm text-slate-500">{text}</p></div></div>
 }

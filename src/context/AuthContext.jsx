@@ -75,6 +75,13 @@ export function AuthProvider({ children }) {
       setRole(access.role || null)
       setPartnerProfile(access.profile || null)
     } catch (error) {
+      if (error.status === 403 && error.responseData?.role === 'suspended_partner') {
+        setUser(credential.user)
+        setIsPartner(false)
+        setRole('suspended_partner')
+        setPartnerProfile(error.responseData.profile || null)
+        return { user: credential.user, suspended: true }
+      }
       if (error.status === 403 && ['mobile_user', 'rejected_applicant'].includes(error.responseData?.role)) {
         setUser(credential.user)
         setIsPartner(false)
